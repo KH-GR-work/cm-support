@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2. 입력·수정 전용 v4.3.2 | 감리지원 업무관리 시스템</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body { font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .dragging-item { opacity: .45; }
+    .drag-over-box { background-color: #eef2ff !important; outline: 2px dashed #6366f1; outline-offset: -2px; }
+    .drag-over-top { box-shadow: inset 0 3px 0 0 #4f46e5; }
+    .drag-over-bottom { box-shadow: inset 0 -3px 0 0 #4f46e5; }
+    .inp { width: 100%; padding: .45rem .65rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff; font-size: .75rem; }
+    .inp:focus { outline: none; box-shadow: 0 0 0 2px rgba(99,102,241,.25); border-color: #6366f1; }
+    .lbl { display: block; font-weight: 600; color: #334155; margin-bottom: .25rem; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="h-14 bg-slate-900 text-white flex items-center justify-between px-4 lg:px-6 shrink-0 shadow-md z-30 gap-2">
+    <div class="flex items-center gap-3 lg:gap-5 min-w-0">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-xs shadow-inner">CM</div>
+        <div class="hidden sm:flex items-center gap-2">
+          <h1 class="text-sm font-bold tracking-tight">감리지원 업무관리</h1>
+          <span class="px-2 py-0.5 text-[10px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 rounded-full">2. 입력·수정 v4.3.2</span>
+          <span id="sync-meta-badge" class="hidden xl:inline-flex px-2 py-0.5 text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700 rounded-full">v4.2 · 대기중</span>
+        </div>
+      </div>
+      <nav class="flex items-center bg-slate-800/90 p-1 rounded-lg border border-slate-700/70 overflow-x-auto">
+        <button id="tab-main" onclick="switchTopTab('main')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap bg-indigo-600 text-white shadow-sm">메인업무</button>
+        <button id="tab-sub" onclick="switchTopTab('sub')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap text-slate-300 hover:text-white">서브업무</button>
+        <button id="tab-bid" onclick="switchTopTab('bid')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap text-slate-300 hover:text-white">입찰업무</button>
+        <button id="tab-sup" onclick="switchTopTab('sup')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap text-slate-300 hover:text-white">감리인 DB</button>
+      </nav>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-undo-top" type="button" onclick="openUndoModal()" class="px-2.5 py-1.5 text-xs font-semibold text-cyan-200 hover:text-white bg-cyan-800/40 hover:bg-cyan-700/70 rounded-lg border border-cyan-500/40 transition-colors whitespace-nowrap" title="자동 백업된 LIVE 스냅샷으로 1클릭 되돌리기">↩ 되돌리기 <span id="undo-cnt-badge" class="ml-0.5 px-1.5 py-0.2 rounded-full bg-cyan-500/30 text-[10px]">0</span></button>
+      <button type="button" onclick="exportShareJSON()" class="hidden md:inline-flex px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:text-white bg-emerald-700/40 hover:bg-emerald-700/70 rounded-lg border border-emerald-500/40 transition-colors whitespace-nowrap" title="조회 전용 페이지에 불러올 JSON 파일 다운로드">📤 조회용 JSON</button>
+      <button type="button" onclick="confirmResetData()" class="px-2.5 py-1.5 text-xs font-medium text-amber-300 hover:text-amber-200 hover:bg-slate-800 rounded-lg border border-slate-700 transition-colors whitespace-nowrap">샘플 초기화</button>
+    </div>
+  </header>
+
+  <!-- ==================== 1. MAIN WORK VIEW ==================== -->
+  <div id="view-main" class="flex-1 flex overflow-hidden">
+    <aside class="w-80 bg-white border-r border-slate-200 flex flex-col shrink-0 z-20">
+      <div class="p-3 border-b border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800">공사관리 목록</span>
+          <button type="button" onclick="openYearModal()" class="px-2 py-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-md border border-indigo-200/70">+ 연도 추가</button>
+        </div>
+        <button type="button" onclick="openProjectModal()" class="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">+ 신규 과업 등록</button>
+        <input type="text" id="main-proj-search" oninput="renderMainSidebar()" placeholder="과업명, 발주처, 연도 검색..." class="inp bg-slate-50" />
+        <p class="text-[10px] text-slate-400 leading-tight">⋮⋮ 연도·소분류 추가/수정/삭제 및 과업 드래그 재배치를 지원합니다.</p>
+      </div>
+      <div id="main-sidebar-tree" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+      <div class="p-3 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-500 flex justify-between">
+        <span id="stat-proj-cnt">과업 0건</span>
+        <span id="stat-mtask-cnt">이력 0건</span>
+      </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-hidden bg-slate-50/70">
+      <div id="main-proj-summary" class="p-4 pb-2 shrink-0"></div>
+      <div class="flex-1 flex flex-col overflow-hidden px-4 pb-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="main-folder-title" class="text-sm font-bold text-slate-800">전체 이력</h2>
+                <span id="main-folder-count" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full">0건</span>
+              </div>
+              <p id="main-folder-desc" class="text-[11px] text-slate-500 mt-0.5">기성·준공·예비준공·설계변경·하자보수지원 핵심 이력</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="main-task-search" oninput="renderMainTaskTable()" placeholder="제목, 감리인, 시공사 검색..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-44" />
+              <select id="main-task-status" onchange="renderMainTaskTable()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                <option value="ALL">상태: 전체</option><option value="진행중">진행중</option><option value="완료">완료</option><option value="보류">보류</option>
+              </select>
+              <button type="button" onclick="toggleMainSort()" id="main-sort-btn" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">최신순 ▾</button>
+              <button type="button" onclick="openMainTaskModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">+ 업무 이력 추가</button>
+            </div>
+          </div>
+          <div class="flex-1 overflow-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+                <tr>
+                  <th class="py-2.5 px-3 w-24">요청/발생일</th><th class="py-2.5 px-3 w-24">완료일</th><th class="py-2.5 px-3 w-24">구분</th>
+                  <th class="py-2.5 px-3 min-w-[200px]">제목/내용</th><th class="py-2.5 px-3 w-32">담당 감리인</th>
+                  <th class="py-2.5 px-3 w-20 text-center">진행상태</th><th class="py-2.5 px-3 min-w-[160px]">시공사/문서메모</th><th class="py-2.5 px-3 w-20 text-right">관리</th>
+                </tr>
+              </thead>
+              <tbody id="main-task-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== 2. SUB WORK VIEW ==================== -->
+  <div id="view-sub" class="hidden flex-1 flex overflow-hidden">
+    <aside class="w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 z-20">
+      <div class="p-3 border-b border-slate-200 flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-700">서브업무 카테고리</span>
+        <button type="button" onclick="openSubCatModal()" class="px-2 py-1 text-[11px] font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md">+ 카테고리 추가</button>
+      </div>
+      <div id="sub-sidebar-list" class="flex-1 overflow-y-auto p-2.5 space-y-1"></div>
+      <div class="p-3 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-500">업무협조전·지출결의서·협조공문 등 본사 지원 업무가 감리인 이력에 자동 연동됩니다.</div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-hidden bg-slate-50/70 p-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 id="sub-folder-title" class="text-sm font-bold text-slate-800">전체 보기</h2>
+            <span id="sub-folder-count" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full">0건</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="sub-task-search" oninput="renderSubTaskTable()" placeholder="제목, 감리인, 과업명..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-48" />
+            <select id="sub-task-status" onchange="renderSubTaskTable()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">상태: 전체</option><option value="진행중">진행중</option><option value="완료">완료</option><option value="보류">보류</option>
+            </select>
+            <button type="button" onclick="openSubTaskModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">+ 서브업무 등록</button>
+          </div>
+        </div>
+        <div class="flex-1 overflow-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3 w-24">발생일</th><th class="py-2.5 px-3 w-24">완료일</th><th class="py-2.5 px-3 w-24">카테고리</th>
+                <th class="py-2.5 px-3 w-48">관련 과업</th><th class="py-2.5 px-3 min-w-[200px]">제목/내용</th><th class="py-2.5 px-3 w-28">담당 감리인</th>
+                <th class="py-2.5 px-3 w-20 text-center">상태</th><th class="py-2.5 px-3 min-w-[120px]">비고</th><th class="py-2.5 px-3 w-20 text-right">관리</th>
+              </tr>
+            </thead>
+            <tbody id="sub-task-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== 3. BIDDING WORK VIEW ==================== -->
+  <div id="view-bid" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50/70">
+    <div class="bg-white border-b border-slate-200 px-4 lg:px-6 py-3 shrink-0 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+          <button type="button" id="bid-subtab-proposal" onclick="switchBidTab('proposal')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-sm">
+            제안서 작성 <span id="bid-cnt-proposal" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-indigo-100 text-indigo-700">0</span>
+          </button>
+          <button type="button" id="bid-subtab-no_proposal" onclick="switchBidTab('no_proposal')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">
+            제안서 미작성 <span id="bid-cnt-no_proposal" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-200 text-slate-700">0</span>
+          </button>
+        </div>
+        <button type="button" onclick="openBidModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">+ 입찰 건 등록</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="text" id="bid-search" oninput="renderBidList()" placeholder="과업명, 발주청, 비고, 면접 Q&A 검색..." class="flex-1 min-w-[200px] max-w-sm px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+        <select id="bid-filter-region" onchange="renderBidList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">지역: 전체</option></select>
+        <select id="bid-filter-bldg" onchange="renderBidList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">건축물 종류: 전체</option></select>
+        <select id="bid-filter-intv" onchange="renderBidList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+          <option value="ALL">면접여부: 전체</option><option value="YES">대면 / 면접실시</option><option value="NO">서면 / 면접미실시</option>
+        </select>
+        <select id="bid-filter-res" onchange="renderBidList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+          <option value="ALL">결과: 전체</option><option value="진행중">진행중</option><option value="낙찰">낙찰</option><option value="탈락">탈락</option>
+        </select>
+        <span id="bid-res-cnt" class="ml-auto text-xs font-semibold text-slate-500">조회 0건</span>
+      </div>
+    </div>
+    <div id="bid-list-container" class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4"></div>
+  </div>
+
+  <!-- ==================== 4. SUPERVISOR DB & DEPLOYMENT VIEW ==================== -->
+  <div id="view-sup" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50/70">
+    <div class="bg-white border-b border-slate-200 px-4 lg:px-6 pt-3 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-6">
+        <button type="button" id="sup-tab-list" onclick="switchSupSubTab('list')" class="pb-2.5 text-xs font-bold border-b-2 border-indigo-600 text-indigo-700">감리인 목록</button>
+        <button type="button" id="sup-tab-deploy" onclick="switchSupSubTab('deploy')" class="pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">배치현황</button>
+      </div>
+      <div id="sup-header-stats" class="pb-2 text-[11px] font-semibold text-slate-500"></div>
+    </div>
+
+    <div id="sup-panel-list" class="flex-1 flex flex-col overflow-hidden p-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">감리인 인력풀</h2>
+            <p class="text-[11px] text-slate-500">성명을 클릭하면 우측 상세 드로어에서 처리 업무·입찰 면접·배치현황을 확인할 수 있습니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="sup-search" oninput="renderSupList()" placeholder="성명, 분야, 현장, 연락처..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-52" />
+            <select id="sup-role-filter" onchange="renderSupList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">구분: 전체</option><option value="책임감리">책임감리</option><option value="분야별 감리">분야별 감리</option><option value="비상주 감리">비상주 감리</option><option value="본부/대기">본부/대기</option>
+            </select>
+            <button type="button" onclick="openSupModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">+ 감리인 등록</button>
+          </div>
+        </div>
+        <div class="flex-1 overflow-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">성명</th><th class="py-2.5 px-3">구분</th><th class="py-2.5 px-3">직급/등급</th><th class="py-2.5 px-3">전문분야</th>
+                <th class="py-2.5 px-3">상태</th><th class="py-2.5 px-3">현재 배치현장</th><th class="py-2.5 px-3">전화번호</th><th class="py-2.5 px-3">이메일</th><th class="py-2.5 px-3 text-right">관리</th>
+              </tr>
+            </thead>
+            <tbody id="sup-list-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="sup-panel-deploy" class="hidden flex-1 flex flex-col overflow-hidden p-4 space-y-3">
+      <div id="deploy-kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0"></div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+          <button type="button" id="deploy-btn-sites" onclick="switchDeployMode('sites')" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-sm">현장별 배치현황 (상주+비상주)</button>
+          <button type="button" id="deploy-btn-withdraw" onclick="switchDeployMode('withdraw')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">분야별 철수 및 배치예정</button>
+        </div>
+        <div id="deploy-sites-bar" class="flex flex-wrap items-center gap-2">
+          <input type="text" id="ds-search" oninput="renderDeploySites()" placeholder="현장명, 지역, 감리인명..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-44" />
+          <select id="ds-cat" onchange="renderDeploySites()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">공종: 전체</option><option value="건축">건축</option><option value="아파트">아파트</option><option value="환경">환경</option></select>
+          <select id="ds-status" onchange="renderDeploySites()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">상태: 전체</option><option value="정상근무">정상근무</option><option value="동절기/공사중지">동절기/공사중지</option><option value="종료예정">종료예정</option><option value="투입전">투입전</option></select>
+          <button type="button" onclick="openDeploySiteModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">+ 현장 배치 등록</button>
+        </div>
+        <div id="deploy-wd-bar" class="hidden flex flex-wrap items-center gap-2">
+          <input type="text" id="wd-search" oninput="renderDeployWithdraw()" placeholder="성명, 현장, 비고..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-44" />
+          <select id="wd-field" onchange="renderDeployWithdraw()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">분야: 전체</option><option value="아파트">아파트</option><option value="건축">건축</option><option value="기계">기계</option><option value="플랜트">플랜트</option><option value="토목">토목</option></select>
+          <button type="button" onclick="openWithdrawModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">+ 철수/배치예정 등록</button>
+        </div>
+      </div>
+
+      <div id="deploy-sites-wrap" class="flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+            <tr><th class="py-2.5 px-3 w-16">공종</th><th class="py-2.5 px-3 w-24">지역</th><th class="py-2.5 px-3 min-w-[200px]">현장명 / 기간</th><th class="py-2.5 px-3 w-28 text-center">근무상태</th><th class="py-2.5 px-3 min-w-[220px]">상주 배치인원</th><th class="py-2.5 px-3 min-w-[160px]">비상주 배치인원</th><th class="py-2.5 px-3 w-20 text-right">관리</th></tr>
+          </thead>
+          <tbody id="deploy-sites-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+      <div id="deploy-wd-wrap" class="hidden flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+            <tr><th class="py-2.5 px-3">분야</th><th class="py-2.5 px-3">구분</th><th class="py-2.5 px-3">성명</th><th class="py-2.5 px-3">등급/자격</th><th class="py-2.5 px-3">거주지</th><th class="py-2.5 px-3">철수현장</th><th class="py-2.5 px-3">철수구분</th><th class="py-2.5 px-3">철수예정일</th><th class="py-2.5 px-3">투입예정현장</th><th class="py-2.5 px-3">배치기간</th><th class="py-2.5 px-3">비고</th><th class="py-2.5 px-3 text-right">관리</th></tr>
+          </thead>
+          <tbody id="deploy-wd-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RIGHT SLIDE-OUT SUPERVISOR DRAWER ==================== -->
+  <div id="drawer-backdrop" onclick="closeDrawer()" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-40"></div>
+  <aside id="sup-drawer" class="fixed top-0 right-0 h-full w-full max-w-xl bg-white shadow-2xl border-l border-slate-200 z-50 transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <div id="drawer-header" class="p-5 border-b border-slate-200 bg-slate-50 shrink-0"></div>
+    <div class="px-5 pt-2.5 border-b border-slate-200 bg-white flex items-center gap-5 shrink-0">
+      <button type="button" id="dtab-work" onclick="switchDrawerTab('work')" class="pb-2.5 text-xs font-bold border-b-2 border-indigo-600 text-indigo-700">처리 업무 현황</button>
+      <button type="button" id="dtab-bid" onclick="switchDrawerTab('bid')" class="pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">입찰 면접 이력</button>
+      <button type="button" id="dtab-deploy" onclick="switchDrawerTab('deploy')" class="pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">배치 및 예정 현황</button>
+    </div>
+    <div id="drawer-subbar" class="px-5 py-2 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0"></div>
+    <div id="drawer-body" class="flex-1 overflow-y-auto p-5 space-y-3 bg-slate-50/40"></div>
+  </aside>
+
+  <!-- ==================== 14 INDEPENDENT MODALS ==================== -->
+  <!-- 1. Project -->
+  <div id="modal-project" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><h3 id="mp-title" class="text-sm font-bold text-slate-800">신규 과업 등록</h3><button type="button" onclick="closeModal('modal-project')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveProject(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="mp-id" />
+        <div class="grid grid-cols-3 gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
+          <div><label class="lbl">대분류 *</label><select id="mp-status" required onchange="refreshProjectModalMinors()" class="inp font-semibold"><option value="진행중">진행중</option><option value="종료">종료</option></select></div>
+          <div><label class="lbl">착공연도</label><input type="text" id="mp-year" oninput="refreshProjectModalMinors()" placeholder="미지정(직속)" class="inp font-semibold" /></div>
+          <div><label class="lbl">소분류</label><select id="mp-worktype" class="inp font-semibold"></select></div>
+        </div>
+        <div><label class="lbl">사업명 *</label><input type="text" id="mp-name" required class="inp" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">발주처 *</label><input type="text" id="mp-client" required class="inp" /></div>
+          <div><label class="lbl">공사비 (원)</label><input type="number" id="mp-cost" min="0" placeholder="예: 15000000000" class="inp" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">착수일 *</label><input type="date" id="mp-start" required onchange="syncYearFromStartDate()" class="inp" /></div>
+          <div><label class="lbl">준공(예정)일 *</label><input type="date" id="mp-end" required class="inp" /></div>
+        </div>
+        <label class="flex items-center gap-2 p-2.5 bg-amber-50/70 rounded-lg border border-amber-200 cursor-pointer"><input type="checkbox" id="mp-pre" class="w-4 h-4 text-amber-600 rounded" /><span class="font-semibold text-amber-900">예비준공 폴더 활성화 (발주처 요청 시)</span></label>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" onclick="closeModal('modal-project')" class="px-4 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Year -->
+  <div id="modal-year" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><h3 id="my-title" class="text-sm font-bold text-slate-800">착공연도 추가</h3><button type="button" onclick="closeModal('modal-year')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveYear(event)" class="p-5 space-y-3.5 text-xs">
+        <input type="hidden" id="my-orig-major" /><input type="hidden" id="my-orig-year" />
+        <div><label class="lbl">대분류</label><select id="my-major" class="inp font-semibold"><option value="진행중">진행중</option><option value="종료">종료</option></select></div>
+        <div><label class="lbl">착공연도 *</label><input type="text" id="my-year" required placeholder="예: 2027" class="inp" /></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" onclick="closeModal('modal-year')" class="px-3.5 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button id="my-submit-btn" type="submit" class="px-3.5 py-2 bg-indigo-600 text-white font-semibold rounded-lg">추가</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Minor -->
+  <div id="modal-minor" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><div><h3 id="mmn-title" class="text-sm font-bold text-slate-800">소분류 폴더 추가</h3><p id="mmn-path" class="text-[11px] text-slate-500 mt-0.5"></p></div><button type="button" onclick="closeModal('modal-minor')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveMinor(event)" class="p-5 space-y-3.5 text-xs">
+        <input type="hidden" id="mmn-major" /><input type="hidden" id="mmn-year" /><input type="hidden" id="mmn-orig-name" />
+        <div><label class="lbl">소분류 폴더명 *</label><input type="text" id="mmn-name" required placeholder="예: 건축, 플랜트, 토목" class="inp" /></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" onclick="closeModal('modal-minor')" class="px-3.5 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button id="mmn-submit-btn" type="submit" class="px-3.5 py-2 bg-indigo-600 text-white font-semibold rounded-lg">추가</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Assign -->
+  <div id="modal-assign" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><div><h3 class="text-sm font-bold text-slate-800">감리인 구성 및 교체</h3><p id="ma-proj-name" class="text-[11px] text-slate-500"></p></div><button type="button" onclick="closeModal('modal-assign')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <div id="ma-body" class="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto"></div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end"><button type="button" onclick="closeModal('modal-assign')" class="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-lg">완료</button></div>
+    </div>
+  </div>
+
+  <!-- 5. Main Task -->
+  <div id="modal-mtask" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><h3 id="mmt-title" class="text-sm font-bold text-slate-800">업무 이력 추가</h3><button type="button" onclick="closeModal('modal-mtask')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveMainTask(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="mmt-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">하위 폴더 *</label><select id="mmt-folder" required class="inp"></select></div>
+          <div><label class="lbl">진행상태</label><select id="mmt-status" class="inp"><option value="진행중">진행중</option><option value="완료">완료</option><option value="보류">보류</option></select></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">요청/발생일 *</label><input type="date" id="mmt-req" required class="inp" /></div>
+          <div><label class="lbl">완료일</label><input type="date" id="mmt-done" class="inp" /></div>
+        </div>
+        <div><label class="lbl">담당 감리인 *</label><select id="mmt-sup" required class="inp"></select></div>
+        <div><label class="lbl">제목/내용 *</label><input type="text" id="mmt-text" required class="inp" /></div>
+        <div><label class="lbl">시공사/문서메모</label><textarea id="mmt-memo" rows="2" class="inp"></textarea></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" onclick="closeModal('modal-mtask')" class="px-4 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Sub Category -->
+  <div id="modal-subcat" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><h3 id="msc-title" class="text-sm font-bold text-slate-800">서브업무 카테고리</h3><button type="button" onclick="closeModal('modal-subcat')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveSubCat(event)" class="p-5 space-y-4 text-xs">
+        <input type="hidden" id="msc-id" />
+        <div><label class="lbl">카테고리명 *</label><input type="text" id="msc-name" required placeholder="예: 본사 보고서, 출장 정산" class="inp" /></div>
+        <div class="flex justify-end gap-2"><button type="button" onclick="closeModal('modal-subcat')" class="px-3.5 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button type="submit" class="px-3.5 py-2 bg-indigo-600 text-white font-semibold rounded-lg">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. Sub Task -->
+  <div id="modal-stask" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><h3 id="mst-title" class="text-sm font-bold text-slate-800">서브업무 등록</h3><button type="button" onclick="closeModal('modal-stask')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveSubTask(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="mst-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">카테고리 *</label><select id="mst-cat" required class="inp"></select></div>
+          <div><label class="lbl">상태</label><select id="mst-status" class="inp"><option value="진행중">진행중</option><option value="완료">완료</option><option value="보류">보류</option></select></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">발생일 *</label><input type="date" id="mst-req" required class="inp" /></div>
+          <div><label class="lbl">완료일</label><input type="date" id="mst-done" class="inp" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">관련 과업 (선택)</label><select id="mst-proj" class="inp"></select></div>
+          <div><label class="lbl">담당 감리인 *</label><select id="mst-sup" required class="inp"></select></div>
+        </div>
+        <div><label class="lbl">제목/내용 *</label><input type="text" id="mst-text" required class="inp" /></div>
+        <div><label class="lbl">비고</label><input type="text" id="mst-note" class="inp" /></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" onclick="closeModal('modal-stask')" class="px-4 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. Bid -->
+  <div id="modal-bid" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0"><h3 id="mb-title" class="text-sm font-bold text-slate-800">입찰 건 등록</h3><button type="button" onclick="closeModal('modal-bid')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveBid(event)" class="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
+        <input type="hidden" id="mb-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+          <div><label class="block font-bold text-slate-700 mb-1.5">입찰 구분 *</label><div class="flex items-center gap-4"><label class="flex items-center gap-1.5 cursor-pointer font-semibold"><input type="radio" name="mbType" value="proposal" checked onchange="toggleBidForm()" /> 제안서 작성</label><label class="flex items-center gap-1.5 cursor-pointer font-semibold"><input type="radio" name="mbType" value="no_proposal" onchange="toggleBidForm()" /> 제안서 미작성</label></div></div>
+          <div><label class="block font-bold text-slate-700 mb-1">결과</label><select id="mb-res" class="inp font-semibold"><option value="진행중">진행중</option><option value="낙찰">낙찰</option><option value="탈락">탈락</option></select></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="lbl">지역 *</label><input type="text" id="mb-region" required placeholder="예: A도 타파" class="inp" /></div>
+          <div><label class="lbl">발주청 *</label><input type="text" id="mb-client" required class="inp" /></div>
+          <div><label class="lbl">건축물 종류 *</label><input type="text" id="mb-bldg" required placeholder="예: 지식산업센터" class="inp" /></div>
+        </div>
+        <div><label class="lbl">과업명 *</label><input type="text" id="mb-name" required class="inp" /></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="lbl">금액 (원) *</label><input type="number" id="mb-amount" required min="0" class="inp" /></div>
+          <div><label class="lbl">사업기간 *</label><input type="text" id="mb-period" required placeholder="예: 24개월" class="inp" /></div>
+          <div id="mb-submit-wrap"><label class="lbl">제안서 제출기한</label><input type="date" id="mb-submit" class="inp" /></div>
+        </div>
+        <div id="mb-prop-sec" class="space-y-3 border-t border-slate-200 pt-3">
+          <div><label class="block font-bold text-indigo-700 mb-1">면접 여부</label><div class="flex items-center gap-4"><label class="flex items-center gap-1.5 cursor-pointer font-semibold"><input type="radio" name="mbPropIntv" value="서면" checked onchange="toggleBidForm()" /> 서면</label><label class="flex items-center gap-1.5 cursor-pointer font-semibold"><input type="radio" name="mbPropIntv" value="대면면접" onchange="toggleBidForm()" /> 대면면접</label></div></div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <div><label class="lbl text-slate-600">질의 기한</label><input type="date" id="mb-qa-due" class="inp" /></div>
+            <div><label class="lbl text-slate-600">회신 날짜</label><input type="date" id="mb-qa-reply" class="inp" /></div>
+            <div><label class="lbl text-slate-600">담당 공무원</label><input type="text" id="mb-off-name" class="inp" /></div>
+            <div><label class="lbl text-slate-600">공무원 전화번호</label><input type="text" id="mb-off-phone" class="inp" /></div>
+            <div class="col-span-2 sm:col-span-4"><label class="lbl text-slate-600">회신 내용</label><textarea id="mb-qa-content" rows="2" class="inp"></textarea></div>
+          </div>
+          <div><label class="lbl">작성 제한사항</label><textarea id="mb-restrict" rows="2" class="inp"></textarea></div>
+        </div>
+        <div id="mb-noprop-sec" class="hidden border-t border-slate-200 pt-3">
+          <label class="block font-bold text-indigo-700 mb-1">면접 구분</label>
+          <div class="flex items-center gap-4"><label class="flex items-center gap-1.5 cursor-pointer font-semibold"><input type="radio" name="mbNoPropIntv" value="면접 실시" checked onchange="toggleBidForm()" /> 면접 실시</label><label class="flex items-center gap-1.5 cursor-pointer font-semibold"><input type="radio" name="mbNoPropIntv" value="면접 미실시" onchange="toggleBidForm()" /> 면접 미실시</label></div>
+        </div>
+        <div id="mb-intv-sec" class="hidden p-4 bg-indigo-50/60 rounded-xl border border-indigo-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-bold text-indigo-900">면접 일정 및 참여 감리인 (과업 단위 1세트)</h4>
+            <label class="flex items-center gap-2 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-indigo-200"><input type="checkbox" id="mb-docs" class="w-4 h-4 text-indigo-600 rounded" /><span class="font-bold text-indigo-800 text-[11px]">면접 관련 서류 전달 완료</span></label>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="lbl">면접 연습일</label><input type="text" id="mb-practice" placeholder="예: 2027-01-08 14:00" class="inp" /></div>
+            <div><label class="lbl">면접 시행일</label><input type="date" id="mb-intv-date" class="inp" /></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white p-3 rounded-lg border border-indigo-100 space-y-2"><div class="flex items-center justify-between"><span class="font-bold text-indigo-700">책임감리</span><button type="button" onclick="openSupPicker('bid_lead')" class="px-2 py-1 text-[11px] font-semibold bg-indigo-600 text-white rounded-md">감리인 DB 선택</button></div><div id="mb-lead-slot" class="space-y-1"></div></div>
+            <div class="bg-white p-3 rounded-lg border border-sky-100 space-y-2"><div class="flex items-center justify-between"><span class="font-bold text-sky-700">분야별 감리</span><button type="button" onclick="openSupPicker('bid_field')" class="px-2 py-1 text-[11px] font-semibold bg-sky-600 text-white rounded-md">감리인 DB 선택</button></div><div id="mb-field-slot" class="space-y-1"></div></div>
+          </div>
+          <div class="pt-2 border-t border-indigo-200/70 space-y-2">
+            <div class="flex items-center justify-between"><h5 class="font-bold text-indigo-900">면접 질의응답 (Q&A)</h5><button type="button" onclick="addBidFormQA()" class="px-2.5 py-1 text-[11px] font-semibold bg-indigo-600 text-white rounded-md">+ 질의응답 추가</button></div>
+            <div id="mb-qa-list" class="space-y-2"></div>
+          </div>
+        </div>
+        <div class="border-t border-slate-200 pt-3"><label class="lbl font-bold">비고 (자유 입력)</label><textarea id="mb-note" rows="2" class="inp"></textarea></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" onclick="closeModal('modal-bid')" class="px-4 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 9. Picker -->
+  <div id="modal-picker" class="hidden fixed inset-0 bg-slate-900/60 z-[60] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50"><h3 id="pk-title" class="text-xs font-bold text-slate-800">감리인 DB에서 선택</h3><button type="button" onclick="closeModal('modal-picker')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <div class="p-3 border-b border-slate-100"><input type="text" id="pk-search" oninput="renderSupPicker()" placeholder="성명, 전문분야, 현장 검색..." class="inp" /></div>
+      <div id="pk-list" class="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- 10. Supervisor -->
+  <div id="modal-sup" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><h3 id="ms-title" class="text-sm font-bold text-slate-800">감리인 등록</h3><button type="button" onclick="closeModal('modal-sup')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveSup(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="ms-id" />
+        <div class="grid grid-cols-2 gap-3"><div><label class="lbl">성명 *</label><input type="text" id="ms-name" required class="inp" /></div><div><label class="lbl">구분 *</label><select id="ms-role" required class="inp"><option value="책임감리">책임감리</option><option value="분야별 감리">분야별 감리</option><option value="비상주 감리">비상주 감리</option><option value="본부/대기">본부/대기</option></select></div></div>
+        <div class="grid grid-cols-2 gap-3"><div><label class="lbl">직급/등급</label><input type="text" id="ms-rank" placeholder="전무 / 특급" class="inp" /></div><div><label class="lbl">전문분야 *</label><input type="text" id="ms-field" required placeholder="건축, 기계, 토목..." class="inp" /></div></div>
+        <div class="grid grid-cols-2 gap-3"><div><label class="lbl">상태</label><select id="ms-status" class="inp"><option value="현장상주">현장상주</option><option value="비상주">비상주</option><option value="대기">대기</option><option value="본부">본부</option></select></div><div><label class="lbl">전화번호</label><input type="text" id="ms-phone" placeholder="010-0000-0000" class="inp" /></div></div>
+        <div><label class="lbl">이메일</label><input type="email" id="ms-email" placeholder="cm@example.com" class="inp" /></div>
+        <div><label class="lbl">현재 배치현장</label><input type="text" id="ms-site" class="inp" /></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" onclick="closeModal('modal-sup')" class="px-4 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 11. Deployment Site -->
+  <div id="modal-dsite" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0"><h3 id="mds-title" class="text-sm font-bold text-slate-800">현장 배치 등록</h3><button type="button" onclick="closeModal('modal-dsite')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveDeploySite(event)" class="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
+        <input type="hidden" id="mds-id" />
+        <div class="grid grid-cols-3 gap-3">
+          <div><label class="lbl">공종</label><select id="mds-cat" class="inp"><option value="건축">건축</option><option value="아파트">아파트</option><option value="환경">환경</option></select></div>
+          <div><label class="lbl">지역 *</label><input type="text" id="mds-region" required placeholder="예: A도 가나" class="inp" /></div>
+          <div><label class="lbl">근무상태</label><select id="mds-status" class="inp"><option value="정상근무">정상근무</option><option value="동절기/공사중지">동절기/공사중지</option><option value="종료예정">종료예정</option><option value="투입전">투입전</option></select></div>
+        </div>
+        <div><label class="lbl">현장명 *</label><input type="text" id="mds-name" required class="inp" /></div>
+        <div class="grid grid-cols-2 gap-3"><div><label class="lbl">착수일</label><input type="date" id="mds-start" class="inp" /></div><div><label class="lbl">준공예정일</label><input type="date" id="mds-end" class="inp" /></div></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2"><div class="flex items-center justify-between"><span class="font-bold text-slate-800">상주 배치인원</span><button type="button" onclick="openSupPicker('ds_res')" class="px-2 py-1 text-[11px] font-semibold bg-indigo-600 text-white rounded-md">+ DB 선택</button></div><div id="mds-res-list" class="space-y-1.5"></div></div>
+          <div class="p-3 bg-emerald-50/40 rounded-xl border border-emerald-200 space-y-2"><div class="flex items-center justify-between"><span class="font-bold text-emerald-800">비상주 배치인원</span><button type="button" onclick="openSupPicker('ds_nonres')" class="px-2 py-1 text-[11px] font-semibold bg-emerald-600 text-white rounded-md">+ DB 선택</button></div><div id="mds-nonres-list" class="space-y-1.5"></div></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100"><button type="button" onclick="closeModal('modal-dsite')" class="px-4 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 12. Withdrawal -->
+  <div id="modal-wd" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50"><h3 id="mwd-title" class="text-sm font-bold text-slate-800">철수/배치예정 등록</h3><button type="button" onclick="closeModal('modal-wd')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+      <form onsubmit="saveWithdraw(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="mwd-id" />
+        <div class="grid grid-cols-3 gap-2.5">
+          <div><label class="lbl">분야 *</label><select id="mwd-field" class="inp"><option value="아파트">아파트</option><option value="건축">건축</option><option value="기계">기계</option><option value="플랜트">플랜트</option><option value="토목">토목</option></select></div>
+          <div><label class="lbl">구분</label><select id="mwd-roletype" class="inp"><option value="책임">책임</option><option value="분야">분야</option></select></div>
+          <div><label class="lbl">성명 *</label><input type="text" id="mwd-name" list="sup-name-datalist" required placeholder="직접 입력/선택" class="inp" /><datalist id="sup-name-datalist"></datalist></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3"><div><label class="lbl">등급/자격</label><input type="text" id="mwd-qual" placeholder="특급 / 건축시공기술사" class="inp" /></div><div><label class="lbl">거주지</label><input type="text" id="mwd-res" placeholder="수도권" class="inp" /></div></div>
+        <div class="grid grid-cols-3 gap-2.5"><div class="col-span-2"><label class="lbl">철수현장</label><input type="text" id="mwd-from" class="inp" /></div><div><label class="lbl">철수구분</label><select id="mwd-type" class="inp"><option value="종료">종료</option><option value="종료예정">종료예정</option><option value="교체">교체</option><option value="설변중지">설변중지</option></select></div></div>
+        <div class="grid grid-cols-3 gap-2.5"><div><label class="lbl">철수예정일</label><input type="text" id="mwd-date" placeholder="예: 26.12.31" class="inp" /></div><div><label class="lbl">투입예정현장</label><input type="text" id="mwd-to" placeholder="예: PQ대기" class="inp" /></div><div><label class="lbl">배치기간</label><input type="text" id="mwd-period" placeholder="예: 27.02 예정" class="inp" /></div></div>
+        <div><label class="lbl">비고</label><input type="text" id="mwd-note" placeholder="평가인원, 특이사항 등" class="inp" /></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" onclick="closeModal('modal-wd')" class="px-4 py-2 bg-slate-100 text-slate-600 font-semibold rounded-lg">취소</button><button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 13. Quick Rollback / Undo Modal (LIVE Snapshots Only) -->
+  <div id="modal-undo" class="hidden fixed inset-0 bg-slate-900/55 z-[65] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden flex flex-col max-h-[82vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+        <div><h3 class="text-sm font-bold text-slate-800">↩ 실운영(LIVE) 되돌리기 스냅샷</h3><p class="text-[11px] text-slate-500 mt-0.5">삭제·초기화 직전 자동 백업본(LIVE 전용 최대 7슬롯 격리)으로 1클릭 복원합니다.</p></div>
+        <button type="button" onclick="closeModal('modal-undo')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <div class="p-3 border-b border-slate-100 bg-cyan-50/50 flex items-center justify-between gap-2 text-xs shrink-0">
+        <span class="text-cyan-900 font-medium">중요 입력 전 수동 백업도 남길 수 있습니다.</span>
+        <button type="button" onclick="createQuickLiveSnapshot()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-lg shrink-0">📸 지금 백업</button>
+      </div>
+      <div id="undo-snap-list" class="p-4 overflow-y-auto flex-1 space-y-2 text-xs bg-slate-50/40"></div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-white flex justify-between items-center text-[11px] text-slate-500 shrink-0">
+        <span>되돌리기 실행 시 현재 상태도 자동 백업됩니다.</span>
+        <button type="button" onclick="closeModal('modal-undo')" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 14. Confirm -->
+  <div id="modal-confirm" class="hidden fixed inset-0 bg-slate-900/50 z-[70] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5">
+      <h3 id="cf-title" class="text-sm font-bold text-slate-800 mb-2">확인</h3>
+      <p id="cf-msg" class="text-xs text-slate-600 leading-relaxed whitespace-pre-line mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="cancelConfirm()" class="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg">취소</button>
+        <button type="button" id="cf-ok" class="px-3.5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-box" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, ANONYMIZED SEED DATA (v4.2), SNAPSHOT ENGINE & DATASTORE
+    // =========================================================================
+    const SCHEMA_VERSION = '4.2', STORAGE_KEY = 'cm_support_app_v3_2';
+    const SNAPSHOT_KEY = 'cm_support_snapshots_v4', MAX_LIVE_SNAPS = 7, MAX_SANDBOX_SNAPS = 5;
+    const MAJOR_CATS = ['진행중', '종료'], DEFAULT_MINORS = ['건축', '플랜트'];
+    const ROLE_KR = { lead: '책임감리', field: '분야별 감리', nonResident: '비상주 감리' };
+    const DEFAULT_SUB_CATS = [
+      { id: 'coop_memo', name: '업무협조전', isSystem: true },
+      { id: 'expense', name: '지출결의서', isSystem: true },
+      { id: 'official_doc', name: '협조공문', isSystem: true }
+    ];
+    const MAIN_FOLDERS = [
+      { id: 'ALL', name: '전체 이력', isPre: false, desc: '기성·준공·예비준공·설계변경·하자보수지원 통합 이력' },
+      { id: 'progress_appt', name: '기성임명', isPre: false, desc: '기성검사자 임명 요청 및 처리' },
+      { id: 'progress_result', name: '기성결과', isPre: false, desc: '기성검사 결과보고 및 승인' },
+      { id: 'comp_appt', name: '준공임명', isPre: false, desc: '준공검사자 임명 요청 및 처리' },
+      { id: 'comp_result', name: '준공결과', isPre: false, desc: '준공검사 결과보고 및 완료' },
+      { id: 'pre_comp_appt', name: '예비준공임명', isPre: true, desc: '발주처 요청 시 예비준공검사자 임명' },
+      { id: 'pre_comp_result', name: '예비준공결과', isPre: true, desc: '발주처 요청 시 예비준공검사 결과보고' },
+      { id: 'design_change', name: '설계변경', isPre: false, desc: '설계변경 요청·검토·승인 이력' },
+      { id: 'defect_support', name: '하자보수지원', isPre: false, desc: '하자보수 점검·조치·지원 이력' }
+    ];
+
+    function buildSeedData() {
+      return {
+        meta: { schemaVersion: SCHEMA_VERSION, updatedAt: new Date().toISOString() },
+        supervisors: [
+          { id: 's1', name: '김도현', role: '책임감리', rank: '이사 / 고급', field: '건축', status: '현장상주', site: '가나시 중앙도서관 신축공사', phone: '010-0000-1001', email: 'cm01@example.com' },
+          { id: 's2', name: '이서준', role: '책임감리', rank: '전무 / 고급', field: '건축', status: '현장상주', site: '다라구 복합전망시설 조성사업', phone: '010-0000-1002', email: 'cm02@example.com' },
+          { id: 's3', name: '박민수', role: '책임감리', rank: '전무 / 특급', field: '건축', status: '현장상주', site: '마바시 남부 복합체육센터', phone: '010-0000-1003', email: 'cm03@example.com' },
+          { id: 's4', name: '최지훈', role: '책임감리', rank: '전무 / 특급', field: '건축', status: '현장상주', site: '사아시 창업지원센터 조성사업', phone: '010-0000-1004', email: 'cm04@example.com' },
+          { id: 's5', name: '정우성', role: '책임감리', rank: '전무 / 고급', field: '건축', status: '현장상주', site: '자차시 제2실내체육관 건설공사', phone: '010-0000-1005', email: 'cm05@example.com' },
+          { id: 's6', name: '강태오', role: '본부/대기', rank: '전무 / 특급', field: '건축', status: '대기', site: 'PQ대기 (본사)', phone: '010-0000-1006', email: 'cm06@example.com' },
+          { id: 's7', name: '조현우', role: '본부/대기', rank: '전무 / 특급', field: '건축', status: '대기', site: 'PQ대기 (본사)', phone: '010-0000-1007', email: 'cm07@example.com' },
+          { id: 's9', name: '윤성민', role: '분야별 감리', rank: '상무 / 특급', field: '기계', status: '현장상주', site: '가나시 중앙도서관 신축공사', phone: '010-0000-1009', email: 'cm09@example.com' },
+          { id: 's10', name: '장동혁', role: '분야별 감리', rank: '이사 / 초급', field: '기계', status: '현장상주', site: '다라구 복합전망시설 조성사업', phone: '010-0000-1010', email: 'cm10@example.com' },
+          { id: 's11', name: '임재현', role: '분야별 감리', rank: '이사 / 고급', field: '안전', status: '현장상주', site: '마바시 남부 복합체육센터', phone: '010-0000-1011', email: 'cm11@example.com' },
+          { id: 's12', name: '한승우', role: '분야별 감리', rank: '전무 / 중급', field: '건축', status: '현장상주', site: '사아시 창업지원센터 조성사업', phone: '010-0000-1012', email: 'cm12@example.com' },
+          { id: 's14', name: '오준영', role: '비상주 감리', rank: '부사장 / 특급', field: '건축구조', status: '비상주', site: '가나시 중앙도서관 외 2건', phone: '010-0000-1014', email: 'cm14@example.com' },
+          { id: 's15', name: '서민재', role: '비상주 감리', rank: '전무 / 특급', field: '건축', status: '비상주', site: '마바시 복합체육센터 외 1건', phone: '010-0000-1015', email: 'cm15@example.com' },
+          { id: 's16', name: '신동욱', role: '비상주 감리', rank: '상무 / 특급', field: '건축', status: '비상주', site: '사아시 창업지원센터 외 1건', phone: '010-0000-1016', email: 'cm16@example.com' }
+        ],
+        projects: [
+          { id: 'p1', name: '가나시 중앙도서관 신축공사 건설사업관리용역', client: '가나시', cost: 14800000000, startDate: '2025-03-01', endDate: '2026-12-31', hasPreCompletion: true, projectStatus: '진행중', startYear: '2025', workType: '건축', supervisors: { lead: ['s1'], field: ['s9'], nonResident: ['s14'] }, replacementLogs: [] },
+          { id: 'p2', name: '다라구 복합전망시설 조성사업 통합CM', client: '다라구', cost: 22500000000, startDate: '2025-05-01', endDate: '2027-02-28', hasPreCompletion: false, projectStatus: '진행중', startYear: '2025', workType: '플랜트', supervisors: { lead: ['s2'], field: ['s10'], nonResident: ['s14'] }, replacementLogs: [] },
+          { id: 'p3', name: '마바시 남부 복합체육센터 건립사업 외 3개소', client: '마바시', cost: 31200000000, startDate: '2026-01-15', endDate: '2027-08-07', hasPreCompletion: true, projectStatus: '진행중', startYear: '2026', workType: '건축', supervisors: { lead: ['s3'], field: ['s11'], nonResident: ['s15'] }, replacementLogs: [] },
+          { id: 'p4', name: '사아시 창업지원센터 조성사업 CM', client: '사아시', cost: 28900000000, startDate: '2026-02-01', endDate: '2027-09-13', hasPreCompletion: true, projectStatus: '진행중', startYear: '2026', workType: '플랜트', supervisors: { lead: ['s4'], field: ['s12'], nonResident: ['s16'] }, replacementLogs: [] },
+          { id: 'p5', name: '자차시 제2실내체육관 건설공사 감독권한대행 CM', client: '자차도시공사', cost: 19400000000, startDate: '2024-04-15', endDate: '2026-10-31', hasPreCompletion: false, projectStatus: '종료', startYear: '2024', workType: '건축', supervisors: { lead: ['s5'], field: ['s9'], nonResident: ['s16'] }, replacementLogs: [] }
+        ],
+        mainTasks: [
+          { id: 'mt1', projectId: 'p1', folderKey: 'progress_appt', reqDate: '2026-11-10', compDate: '2026-11-12', title: '[건축+토목] 제7회 기성검사자 임명', supervisorId: 's1', status: '완료', memo: '가나건설(주) / 기성률 79%' },
+          { id: 'mt2', projectId: 'p1', folderKey: 'progress_result', reqDate: '2026-11-18', compDate: '2026-11-20', title: '[건축+토목] 제7회 기성검사 결과보고', supervisorId: 's1', status: '완료', memo: '발주처 제출 완료' },
+          { id: 'mt3', projectId: 'p1', folderKey: 'progress_appt', reqDate: '2026-12-05', compDate: '2026-12-06', title: '[기계설비] 제2회 기성검사자 임명', supervisorId: 's9', status: '완료', memo: '하위감리(기계) 처리' },
+          { id: 'mt4', projectId: 'p1', folderKey: 'pre_comp_appt', reqDate: '2026-12-20', compDate: '', title: '예비준공검사자 임명 요청 (발주처 요청)', supervisorId: 's14', status: '진행중', memo: '비상주 구조검토 포함' },
+          { id: 'mt5', projectId: 'p2', folderKey: 'design_change', reqDate: '2026-11-25', compDate: '2026-12-02', title: '복합전망시설 기계실 배관 설계변경', supervisorId: 's10', status: '완료', memo: '실정보고 승인' },
+          { id: 'mt6', projectId: 'p3', folderKey: 'comp_appt', reqDate: '2026-12-22', compDate: '2026-12-23', title: '[기반공사] 준공검사자 임명', supervisorId: 's3', status: '완료', memo: '발주처 공문 발송' },
+          { id: 'mt7', projectId: 'p5', folderKey: 'defect_support', reqDate: '2026-12-26', compDate: '', title: '실내체육관 마루바닥 습도조절 하자보수 지원', supervisorId: 's5', status: '진행중', memo: '초기 하자 점검' }
+        ],
+        subCategories: DEFAULT_SUB_CATS.map(c => ({ ...c })),
+        subTasks: [
+          { id: 'st1', catId: 'coop_memo', projectId: 'p1', reqDate: '2026-12-10', compDate: '2026-12-12', title: '동절기 대비 콘크리트 보양 본사 기술검토', supervisorId: 's9', status: '완료', note: '회신 완료' },
+          { id: 'st2', catId: 'expense', projectId: '', reqDate: '2026-12-24', compDate: '2026-12-26', title: '샘플 체육센터 면접 참여 출장비 지출결의', supervisorId: 's7', status: '완료', note: '정산 완료' },
+          { id: 'st3', catId: 'official_doc', projectId: 'p3', reqDate: '2026-12-22', compDate: '2026-12-23', title: '준공검사자 임명 통보 협조공문', supervisorId: 's11', status: '완료', note: '발주처 수신' }
+        ],
+        bids: [
+          { id: 'b1', bidType: 'proposal', client: 'A도 타파시', region: 'A도 타파', bldgType: '지식산업센터', name: '타파시 공공임대형 지식산업센터 건립사업 CM', amount: 2758600000, period: '24개월', submitDate: '2027-01-04', interviewMethod: '대면면접', qaDeadline: '2026-12-24', qaReplyDate: '2026-12-28', qaContent: '지하층 흙막이 계측빈도 질의 회신 완료', officialName: '김주무관', officialPhone: '043-000-1425', restrictions: 'A4 20매 이내, 익명 처리 필수', practiceDate: '2027-01-08 14:00', interviewDate: '2027-01-12', docDelivered: false, leadSupId: 's6', fieldSupIds: ['s12'], result: '진행중', note: '공동도급 65%', interviewQAs: [{ q: '중량물 하중 구간의 구조 품질관리 방안은?', a: '타설 전 3단계 합동검측을 수행하겠습니다.' }] },
+          { id: 'b2', bidType: 'no_proposal', client: 'B광역시 하가구', region: 'B시 하가', bldgType: '공동주택', name: '하가구역 재개발사업 공동주택 신축공사 감리용역', amount: 17100000000, period: '30개월', submitDate: '', interviewMethod: '면접 실시', qaDeadline: '', qaReplyDate: '', qaContent: '', officialName: '', officialPhone: '', restrictions: '', practiceDate: '2026-12-28 14:00', interviewDate: '2026-12-30', docDelivered: true, leadSupId: 's6', fieldSupIds: ['s11'], result: '진행중', note: '공동도급 70%', interviewQAs: [{ q: '도심지 터파기 민원 및 안전 대책은?', a: '사전균열조사 및 자동화 계측을 적용하겠습니다.' }] },
+          { id: 'b3', bidType: 'no_proposal', client: 'C도 교육청', region: 'C도', bldgType: '교육시설', name: '(가칭)샘플고등학교 신축공사 CM', amount: 1720634000, period: '24개월', submitDate: '', interviewMethod: '면접 미실시', qaDeadline: '', qaReplyDate: '', qaContent: '', officialName: '김주무관', officialPhone: '070-0000-7580', restrictions: '', practiceDate: '', interviewDate: '', docDelivered: true, leadSupId: 's4', fieldSupIds: ['s12'], result: '낙찰', note: '최종 낙찰 완료', interviewQAs: [] }
+        ],
+        deploymentSites: [
+          { id: 'ds1', category: '건축', region: 'A도 가나', siteName: '가나시 중앙도서관 신축공사', startDate: '2025-03-01', endDate: '2026-12-31', status: '종료예정', residents: [{ supId: 's1', isLeader: true }, { supId: 's9', isLeader: false }], nonResidents: [{ supId: 's14' }] },
+          { id: 'ds2', category: '건축', region: 'B도 마바', siteName: '마바시 남부 복합체육센터', startDate: '2026-01-15', endDate: '2027-08-07', status: '정상근무', residents: [{ supId: 's3', isLeader: true }, { supId: 's11', isLeader: false }], nonResidents: [{ supId: 's15' }] }
+        ],
+        withdrawals: [
+          { id: 'w1', field: '건축', roleType: '책임', name: '강태오', qual: '특급 / 건축시공기술사', residence: '남부권', fromSite: '자차시 제2실내체육관', withdrawType: '종료', withdrawDate: '2026-09-30', toSite: '타파시 지식산업센터 PQ대기', deployPeriod: '27.02 예정', note: '평가인원' },
+          { id: 'w2', field: '기계', roleType: '분야', name: '윤성민', qual: '특급 / 건설기계설비기사', residence: '수도권', fromSite: '가나시 중앙도서관', withdrawType: '종료예정', withdrawDate: '2026-12-31', toSite: 'A지원센터 착임 예정', deployPeriod: '27.01 ~', note: '분야기술인 착임' }
+        ],
+        yearOrder: { '진행중': ['2026', '2025'], '종료': ['2025', '2024'] },
+        minorFolders: { '진행중|2026': ['건축', '플랜트'], '진행중|2025': ['건축', '플랜트'], '종료|2025': ['건축', '플랜트'], '종료|2024': ['건축', '플랜트'] }
+      };
+    }
+
+    const SnapshotStore = {
+      loadAll() {
+        try { const arr = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || '[]'); return Array.isArray(arr) ? arr.filter(x => x && typeof x === 'object') : []; }
+        catch (e) { return []; }
+      },
+      loadLive() { return this.loadAll().filter(s => s && s.env === 'live' && s.data && Array.isArray(s.data.projects)); },
+      enforceCaps(list) {
+        let liveCnt = 0, sbCnt = 0;
+        const out = [];
+        for (const item of list) {
+          if (!item || typeof item !== 'object') continue;
+          const isSb = item.env === 'sandbox';
+          if (isSb) { if (sbCnt < MAX_SANDBOX_SNAPS) { out.push(item); sbCnt++; } }
+          else { if (liveCnt < MAX_LIVE_SNAPS) { out.push(item); liveCnt++; } }
+        }
+        return out;
+      },
+      dropOnePreferSandbox(arr) {
+        for (let i = arr.length - 1; i >= 0; i--) {
+          if (arr[i].env === 'sandbox') { arr.splice(i, 1); return true; }
+        }
+        if (arr.length > 0) { arr.pop(); return true; }
+        return false;
+      },
+      saveAll(list) {
+        const trimmed = this.enforceCaps(list);
+        while (trimmed.length >= 0) {
+          try { localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(trimmed)); return trimmed.length; }
+          catch (e) { if (!this.dropOnePreferSandbox(trimmed)) return 0; }
+        }
+        return 0;
+      },
+      prunePreferSandbox(cnt = 3) {
+        const list = this.loadAll();
+        for (let k = 0; k < cnt && list.length > 1; k++) this.dropOnePreferSandbox(list);
+        this.saveAll(list);
+      },
+      createLive(reason, dataObj) {
+        if (!dataObj || !Array.isArray(dataObj.projects)) return null;
+        const copy = JSON.parse(JSON.stringify(dataObj)), raw = JSON.stringify(copy);
+        const snap = {
+          id: 'snap_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          env: 'live', reason: String(reason || '자동 백업'), source: '입력화면',
+          createdAt: new Date().toISOString(),
+          sizeKB: +(new Blob([raw]).size / 1024).toFixed(1),
+          counts: { p: copy.projects.length, mt: (copy.mainTasks || []).length, st: (copy.subTasks || []).length, b: (copy.bids || []).length, s: (copy.supervisors || []).length },
+          data: copy
+        };
+        const list = this.loadAll();
+        list.unshift(snap);
+        this.saveAll(list);
+        updateUndoBadge();
+        return snap;
+      }
+    };
+
+    const DataStore = {
+      normalize(d) {
+        if (!d || typeof d !== 'object') d = buildSeedData();
+        ['supervisors', 'projects', 'mainTasks', 'subCategories', 'subTasks', 'bids', 'deploymentSites', 'withdrawals'].forEach(k => {
+          d[k] = Array.isArray(d[k]) ? d[k].filter(item => item && typeof item === 'object') : [];
+        });
+        d.meta = { schemaVersion: SCHEMA_VERSION, updatedAt: d.meta?.updatedAt || new Date().toISOString() };
+        if (!d.yearOrder || typeof d.yearOrder !== 'object') d.yearOrder = { '진행중': [], '종료': [] };
+        if (!d.minorFolders || typeof d.minorFolders !== 'object') d.minorFolders = {};
+        MAJOR_CATS.forEach(m => {
+          d.yearOrder[m] = Array.from(new Set((Array.isArray(d.yearOrder[m]) ? d.yearOrder[m] : []).map(y => String(y ?? '').trim()).filter(Boolean)));
+          d.yearOrder[m].forEach(y => { if (!Array.isArray(d.minorFolders[`${m}|${y}`])) d.minorFolders[`${m}|${y}`] = [...DEFAULT_MINORS]; });
+        });
+        d.projects.forEach(p => {
+          if (!MAJOR_CATS.includes(p.projectStatus)) p.projectStatus = '진행중';
+          p.startYear = String(p.startYear ?? String(p.startDate || '2026').slice(0, 4)).trim();
+          p.workType = p.startYear ? String(p.workType ?? '건축').trim() : '';
+          p.supervisors = { lead: Array.isArray(p.supervisors?.lead) ? p.supervisors.lead : [], field: Array.isArray(p.supervisors?.field) ? p.supervisors.field : [], nonResident: Array.isArray(p.supervisors?.nonResident) ? p.supervisors.nonResident : [] };
+          if (!Array.isArray(p.replacementLogs)) p.replacementLogs = [];
+          if (p.startYear) {
+            if (!d.yearOrder[p.projectStatus].includes(p.startYear)) d.yearOrder[p.projectStatus].push(p.startYear);
+            const yk = `${p.projectStatus}|${p.startYear}`;
+            if (!Array.isArray(d.minorFolders[yk])) d.minorFolders[yk] = [...DEFAULT_MINORS];
+            if (p.workType && !d.minorFolders[yk].includes(p.workType)) d.minorFolders[yk].push(p.workType);
+          }
+        });
+        if (!d.subCategories.length) d.subCategories = DEFAULT_SUB_CATS.map(c => ({ ...c }));
+        return d;
+      },
+      load() {
+        try { const raw = localStorage.getItem(STORAGE_KEY); return this.normalize(raw ? JSON.parse(raw) : buildSeedData()); }
+        catch (e) { return this.normalize(buildSeedData()); }
+      },
+      save(d) {
+        const next = this.normalize(d);
+        next.meta.updatedAt = new Date().toISOString();
+        const serialized = JSON.stringify(next);
+        try { localStorage.setItem(STORAGE_KEY, serialized); }
+        catch (e) {
+          SnapshotStore.prunePreferSandbox(3);
+          try { localStorage.setItem(STORAGE_KEY, serialized); showToast('저장 공간 확보를 위해 오래된 스냅샷(샌드박스 우선)을 정리 후 저장했습니다.'); }
+          catch (e2) { showToast('저장소 용량이 부족합니다. 관리 콘솔에서 스냅샷을 정리해 주세요.'); }
+        }
+        this.updateBadge(next);
+        return next;
+      },
+      updateBadge(d) {
+        const el = $('sync-meta-badge'), dt = d?.meta?.updatedAt ? new Date(d.meta.updatedAt) : null;
+        if (el) el.textContent = `v${d?.meta?.schemaVersion || SCHEMA_VERSION} · 저장 ${dt && !isNaN(dt) ? dt.toTimeString().slice(0, 8) : '-'}`;
+      }
+    };
+
+    // =========================================================================
+    // 2. STATE & LIGHTWEIGHT HELPERS
+    // =========================================================================
+    const state = {
+      data: null, topTab: 'main', selProjId: null, selMainFolder: 'ALL',
+      expMajor: { '진행중': true, '종료': true }, expYear: {}, expMinor: {}, expProjs: {}, expRepLogs: {},
+      dragPayload: null, mainSortDesc: true, selSubCat: 'ALL', bidTab: 'proposal',
+      mbLeadId: '', mbFieldIds: [], mbQAs: [], expBidQAs: {}, supSubTab: 'list', deployMode: 'sites',
+      mdsRes: [], mdsNonRes: [], pickerTarget: null, assignProjId: null,
+      drawerSupId: null, drawerTab: 'work', drawerWorkFilter: 'ALL', confirmCancelCb: null,
+      saveTimer: null, syncTimer: null, lastSyncToastAt: 0
+    };
+
+    const $ = id => document.getElementById(id);
+    const val = id => ($(id)?.value ?? '');
+    const tval = id => val(id).trim();
+    const setFields = map => Object.entries(map).forEach(([k, v]) => { const el = $(k); if (el) el.value = v ?? ''; });
+    const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const jsArg = s => esc(JSON.stringify(String(s ?? '')));
+    const optsHtml = (arr, vFn, lFn, first = '') => first + arr.map(x => `<option value="${esc(vFn(x))}">${esc(lFn(x))}</option>`).join('');
+    const getSup = id => state.data.supervisors.find(s => s.id === id) || null;
+    const getSupByName = nm => state.data.supervisors.find(s => s.name === nm) || null;
+    const supOptsHtml = (missingId = '') => {
+      const warnOpt = missingId && !getSup(missingId) ? '<option value="">⚠️ 기존 담당자 삭제됨 — 재선택 필요</option>' : '';
+      return optsHtml(state.data.supervisors, s => s.id, s => `${s.name} (${s.role} / ${s.field})`, warnOpt) || '<option value="">감리인 없음</option>';
+    };
+    const getFolderName = id => (MAIN_FOLDERS.find(x => x.id === id) || {}).name || id;
+    const getSubCatName = id => (state.data.subCategories.find(x => x.id === id) || {}).name || id;
+    const getMinors = (m, y) => (state.data.minorFolders[`${m}|${y}`] ||= [...DEFAULT_MINORS]);
+    const todayStr = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
+    const todayLocal = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+    function parseLocalDate(str) {
+      if (!str) return null;
+      const m = String(str).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+      const d = new Date(str);
+      return isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    const fmtWon = v => { const n = Number(v || 0); return n >= 1e8 ? `${n.toLocaleString('ko-KR')}원 (${(n / 1e8).toFixed(1).replace(/\.0$/, '')}억)` : `${n.toLocaleString('ko-KR')}원`; };
+    function calcProgress(s, e) {
+      const ds = parseLocalDate(s), de = parseLocalDate(e);
+      if (!ds || !de) return { pct: 0, dday: '-' };
+      const now = todayLocal(), pct = Math.min(100, Math.max(0, Math.round(((now - ds) / Math.max(1, de - ds)) * 100)));
+      const diff = Math.round((de - now) / 86400000);
+      return { pct, dday: diff > 0 ? `D-${diff}` : (diff === 0 ? 'D-Day' : `종료(+${Math.abs(diff)}일)`) };
+    }
+    function calcDDay(d) {
+      const t = parseLocalDate(d); if (!t) return null;
+      const diff = Math.round((t - todayLocal()) / 86400000);
+      if (diff > 7) return { text: `D-${diff}`, cls: 'bg-indigo-100 text-indigo-700' };
+      return diff >= 0 ? { text: diff === 0 ? 'D-Day' : `D-${diff}`, cls: 'bg-rose-100 text-rose-700' } : { text: `마감(+${Math.abs(diff)}일)`, cls: 'bg-slate-200 text-slate-600' };
+    }
+    const statusBadge = st => `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full border ${st === '완료' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (st === '보류' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-sky-50 text-sky-700 border-sky-200')}">${esc(st || '진행중')}</span>`;
+    const resStyle = r => r === '낙찰' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : (r === '탈락' ? 'bg-rose-50 text-rose-700 border-rose-300' : 'bg-sky-50 text-sky-700 border-sky-300');
+    const deployStatusBadge = st => `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${st === '정상근무' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (st === '동절기/공사중지' ? 'bg-rose-50 text-rose-700 border-rose-200' : (st === '종료예정' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200'))}">${esc(st || '-')}</span>`;
+
+    function setTabClasses(ids, active, onCls, offCls) { ids.forEach(k => { const el = $(k); if (el) el.className = k === active ? onCls : offCls; }); }
+    function copyText(text, label) {
+      if (!text) return;
+      try { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(`${label} 복사됨: ${text}`); }
+      catch (e) { showToast('복사에 실패했습니다.'); }
+    }
+    function showToast(msg) {
+      const box = $('toast-box'); if (!box) return;
+      while (box.children.length >= 3) box.firstElementChild?.remove();
+      const el = document.createElement('div');
+      el.className = 'bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg pointer-events-auto transition-opacity';
+      el.textContent = msg; box.appendChild(el);
+      setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); }, 2300);
+    }
+    const openModal = id => $(id)?.classList.remove('hidden');
+    const closeModal = id => $(id)?.classList.add('hidden');
+    function openConfirm(title, msg, onOk, onCancel = null) {
+      $('cf-title').textContent = title; $('cf-msg').textContent = msg; state.confirmCancelCb = onCancel;
+      $('cf-ok').onclick = () => { state.confirmCancelCb = null; closeModal('modal-confirm'); onOk(); };
+      openModal('modal-confirm');
+    }
+    function cancelConfirm() { const cb = state.confirmCancelCb; state.confirmCancelCb = null; closeModal('modal-confirm'); if (typeof cb === 'function') cb(); }
+
+    function expandPath(p) {
+      if (!p) return;
+      state.expMajor[p.projectStatus] = true;
+      if (p.startYear) { state.expYear[`${p.projectStatus}|${p.startYear}`] = true; if (p.workType) state.expMinor[`${p.projectStatus}|${p.startYear}|${p.workType}`] = true; }
+      state.expProjs[p.id] = true;
+    }
+
+    function sanitizeSelectionState() {
+      let p = state.data.projects.find(x => x.id === state.selProjId) || null;
+      if (!p) { p = state.data.projects[0] || null; state.selProjId = p?.id || null; state.selMainFolder = 'ALL'; if (p) expandPath(p); }
+      if (p && !p.hasPreCompletion && String(state.selMainFolder || '').startsWith('pre_comp_')) state.selMainFolder = 'ALL';
+      if (state.selSubCat !== 'ALL' && !state.data.subCategories.some(c => c.id === state.selSubCat)) state.selSubCat = 'ALL';
+    }
+
+    function updateUndoBadge() {
+      const cnt = SnapshotStore.loadLive().length, b = $('undo-cnt-badge');
+      if (b) b.textContent = cnt;
+    }
+    function openUndoModal() { renderUndoList(); openModal('modal-undo'); }
+    function renderUndoList() {
+      const list = SnapshotStore.loadLive(), el = $('undo-snap-list');
+      if (!el) return;
+      el.innerHTML = list.length ? list.map((s, i) => {
+        const dt = new Date(s.createdAt), ts = isNaN(dt) ? s.createdAt : dt.toLocaleString('ko-KR');
+        return `<div class="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 shadow-sm">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">${esc(s.source || '자동')}</span><span class="font-bold text-slate-800 truncate">${esc(s.reason)}</span>${i === 0 ? '<span class="px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[10px] font-bold">직전</span>' : ''}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${esc(ts)} · 과업 ${s.counts?.p ?? '-'} · 이력 ${s.counts?.mt ?? '-'} · 감리인 ${s.counts?.s ?? '-'}</div>
+          </div>
+          <button type="button" onclick="restoreLiveSnapshot(${jsArg(s.id)})" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-[11px] shrink-0">↩ 복원</button>
+        </div>`;
+      }).join('') : '<div class="py-10 text-center text-slate-400">저장된 실운영(LIVE) 백업 스냅샷이 없습니다.<br/>삭제·초기화 작업 시 자동으로 생성됩니다.</div>';
+    }
+    function createQuickLiveSnapshot() {
+      flushPendingSave();
+      SnapshotStore.createLive('입력화면 수동 안전 백업', state.data);
+      renderUndoList();
+      showToast('현재 상태가 안전 스냅샷으로 저장되었습니다.');
+    }
+    function restoreLiveSnapshot(snapId) {
+      const snap = SnapshotStore.loadLive().find(x => x.id === snapId);
+      if (!snap) return showToast('유효한 실운영 스냅샷을 찾을 수 없습니다.');
+      openConfirm('스냅샷 시점으로 되돌리기', `"${snap.reason}" 시점으로 되돌리시겠습니까?\n(현재 상태도 '되돌리기 직전 자동 백업'으로 보존됩니다.)`, () => {
+        if (state.saveTimer) { clearTimeout(state.saveTimer); state.saveTimer = null; }
+        SnapshotStore.createLive('입력화면 되돌리기 직전 자동 백업', state.data);
+        closeDrawer();
+        state.data = DataStore.save(snap.data);
+        closeModal('modal-undo');
+        loadData(false);
+        switchTopTab(state.topTab);
+        showToast(`"${snap.reason}" 시점으로 안전 복원되었습니다.`);
+      });
+    }
+
+    function loadData(persistIfEmpty = true) {
+      let hadRaw = false; try { hadRaw = !!localStorage.getItem(STORAGE_KEY); } catch (e) {}
+      state.data = DataStore.load();
+      if (!hadRaw && persistIfEmpty) DataStore.save(state.data); else DataStore.updateBadge(state.data);
+      MAJOR_CATS.forEach(m => {
+        state.expMajor[m] = true;
+        (state.data.yearOrder[m] || []).forEach(y => {
+          const yk = `${m}|${y}`; if (state.expYear[yk] === undefined) state.expYear[yk] = true;
+          getMinors(m, y).forEach(mn => { if (state.expMinor[`${yk}|${mn}`] === undefined) state.expMinor[`${yk}|${mn}`] = true; });
+        });
+      });
+      sanitizeSelectionState();
+      updateUndoBadge();
+    }
+    const saveData = () => {
+      if (state.saveTimer) { clearTimeout(state.saveTimer); state.saveTimer = null; }
+      state.data = DataStore.save(state.data);
+    };
+    function debouncedSaveData(delay = 400) {
+      clearTimeout(state.saveTimer);
+      state.saveTimer = setTimeout(() => { state.saveTimer = null; state.data = DataStore.save(state.data); }, delay);
+    }
+    function flushPendingSave() {
+      if (!state.saveTimer) return;
+      clearTimeout(state.saveTimer); state.saveTimer = null;
+      state.data = DataStore.save(state.data);
+    }
+
+    function confirmResetData() {
+      openConfirm('샘플 데이터 초기화', '초기화 직전 현재 데이터가 자동 백업됩니다.\n비식별 통합 초기 샘플(과업 5건·감리인 14명) 상태로 복원하시겠습니까?', () => {
+        if (state.saveTimer) { clearTimeout(state.saveTimer); state.saveTimer = null; }
+        SnapshotStore.createLive('샘플 초기화 직전 자동 백업', state.data);
+        closeDrawer(); state.data = buildSeedData(); saveData();
+        state.selProjId = state.data.projects[0]?.id || null; state.selMainFolder = 'ALL'; state.selSubCat = 'ALL';
+        state.expProjs = {}; state.expYear = {}; state.expMinor = {};
+        loadData(false); switchTopTab(state.topTab); showToast('자동 백업 후 통합 초기 샘플로 복원되었습니다.');
+      });
+    }
+
+    function exportShareJSON() {
+      flushPendingSave();
+      try {
+        const blob = new Blob([JSON.stringify({ version: SCHEMA_VERSION, exportedAt: new Date().toISOString(), data: state.data }, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = `감리지원_조회공유용_${todayStr()}.json`;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('조회 전용 공유 JSON 파일이 다운로드되었습니다.');
+      } catch (e) { showToast('JSON 내보내기 중 오류가 발생했습니다.'); }
+    }
+
+    function switchTopTab(tab) {
+      flushPendingSave();
+      state.topTab = tab;
+      ['main', 'sub', 'bid', 'sup'].forEach(t => $(`view-${t}`).classList.toggle('hidden', t !== tab));
+      setTabClasses(['tab-main', 'tab-sub', 'tab-bid', 'tab-sup'], `tab-${tab}`,
+        'px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap bg-indigo-600 text-white shadow-sm',
+        'px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap text-slate-300 hover:text-white');
+      if (tab === 'main') { renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); }
+      else if (tab === 'sub') { renderSubSidebar(); renderSubTaskTable(); }
+      else if (tab === 'bid') { updateBidFilters(); switchBidTab(state.bidTab); }
+      else switchSupSubTab(state.supSubTab);
+    }
+
+    // =========================================================================
+    // 3. MAIN WORK (3-LEVEL HIERARCHY, DRAG & DROP, 5 CATEGORIES + PRE-COMP)
+    // =========================================================================
+    const clearDragCls = () => document.querySelectorAll('.dragging-item,.drag-over-box,.drag-over-top,.drag-over-bottom').forEach(el => el.classList.remove('dragging-item', 'drag-over-box', 'drag-over-top', 'drag-over-bottom'));
+    function onDragStartYear(e, major, year) { e.stopPropagation(); state.dragPayload = { type: 'year', major, year }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', `y:${major}:${year}`); e.currentTarget.classList.add('dragging-item'); }
+    function onDragStartProj(e, projectId) { e.stopPropagation(); state.dragPayload = { type: 'project', projectId }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', `p:${projectId}`); e.currentTarget.classList.add('dragging-item'); }
+    function onDragOverBox(e, el) { e.preventDefault(); e.stopPropagation(); document.querySelectorAll('.drag-over-box').forEach(x => { if (x !== el) x.classList.remove('drag-over-box'); }); el.classList.add('drag-over-box'); }
+    function onDragOverYear(e, el) {
+      e.preventDefault(); e.stopPropagation();
+      document.querySelectorAll('.drag-over-box,.drag-over-top,.drag-over-bottom').forEach(x => { if (x !== el) x.classList.remove('drag-over-box', 'drag-over-top', 'drag-over-bottom'); });
+      if (state.dragPayload?.type === 'year') { const r = el.getBoundingClientRect(), before = e.clientY < r.top + r.height / 2; el.classList.toggle('drag-over-top', before); el.classList.toggle('drag-over-bottom', !before); }
+      else el.classList.add('drag-over-box');
+    }
+    const onDragLeaveEl = (e, el) => el.classList.remove('drag-over-box', 'drag-over-top', 'drag-over-bottom');
+
+    function moveYearToMajor(srcM, year, dstM, dstY, before) {
+      const sArr = state.data.yearOrder[srcM] || [], si = sArr.indexOf(year); if (si !== -1) sArr.splice(si, 1);
+      const dArr = state.data.yearOrder[dstM] || [], sMinors = state.data.minorFolders[`${srcM}|${year}`] || [...DEFAULT_MINORS], dKey = `${dstM}|${year}`;
+      if (!dArr.includes(year)) {
+        if (dstY && dArr.includes(dstY)) dArr.splice(before ? dArr.indexOf(dstY) : dArr.indexOf(dstY) + 1, 0, year); else dArr.unshift(year);
+        state.data.minorFolders[dKey] = [...sMinors];
+      } else state.data.minorFolders[dKey] = Array.from(new Set([...(state.data.minorFolders[dKey] || [...DEFAULT_MINORS]), ...sMinors]));
+      delete state.data.minorFolders[`${srcM}|${year}`];
+      state.data.projects.forEach(p => { if (p.projectStatus === srcM && p.startYear === year) p.projectStatus = dstM; });
+      state.expMajor[dstM] = true; state.expYear[dKey] = true;
+      saveData(); renderMainSidebar(); renderProjSummary(); showToast(`${year}년 폴더가 [${dstM}] 대분류로 이동했습니다.`);
+    }
+
+    function onDropMajor(e, tM) {
+      e.preventDefault(); e.stopPropagation(); clearDragCls(); const pl = state.dragPayload; state.dragPayload = null; if (!pl) return;
+      if (pl.type === 'year') { if (pl.major !== tM) moveYearToMajor(pl.major, pl.year, tM, null, false); return; }
+      const p = state.data.projects.find(x => x.id === pl.projectId); if (!p) return;
+      Object.assign(p, { projectStatus: tM, startYear: '', workType: '' }); state.expMajor[tM] = true;
+      saveData(); renderMainSidebar(); renderProjSummary(); showToast(`[${tM}] 연도 미배치 영역으로 이동했습니다.`);
+    }
+
+    function onDropYear(e, el, tM, tY) {
+      e.preventDefault(); e.stopPropagation(); clearDragCls(); const pl = state.dragPayload; state.dragPayload = null; if (!pl) return;
+      if (pl.type === 'year') {
+        if (pl.major === tM && pl.year === tY) return;
+        const r = el.getBoundingClientRect(), before = e.clientY < r.top + r.height / 2;
+        if (pl.major !== tM) return moveYearToMajor(pl.major, pl.year, tM, tY, before);
+        const arr = state.data.yearOrder[tM] || [], oi = arr.indexOf(pl.year); if (oi === -1) return;
+        arr.splice(oi, 1); const ti = arr.indexOf(tY);
+        if (ti === -1) arr.push(pl.year); else arr.splice(before ? ti : ti + 1, 0, pl.year);
+        saveData(); renderMainSidebar(); showToast(`${pl.year}년 순서가 변경되었습니다.`);
+      } else {
+        const p = state.data.projects.find(x => x.id === pl.projectId); if (!p) return;
+        Object.assign(p, { projectStatus: tM, startYear: tY, workType: '' }); expandPath(p);
+        saveData(); renderMainSidebar(); renderProjSummary(); showToast(`[${tM} > ${tY}년] 소분류 미배치로 이동했습니다.`);
+      }
+    }
+
+    function onDropMinor(e, tM, tY, tMn) {
+      e.preventDefault(); e.stopPropagation(); clearDragCls(); const pl = state.dragPayload; state.dragPayload = null;
+      if (!pl || pl.type !== 'project') return;
+      const p = state.data.projects.find(x => x.id === pl.projectId); if (!p) return;
+      Object.assign(p, { projectStatus: tM, startYear: tY, workType: tMn }); expandPath(p);
+      saveData(); renderMainSidebar(); renderProjSummary(); showToast(`[${tM} > ${tY}년 > ${tMn}] 폴더로 이동했습니다.`);
+    }
+
+    function renderProjNode(p) {
+      const isSel = p.id === state.selProjId, isExp = !!state.expProjs[p.id];
+      const folders = MAIN_FOLDERS.filter(f => !f.isPre || p.hasPreCompletion);
+      return `<div class="rounded-lg border ${isSel ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-white'} overflow-hidden">
+        <div draggable="true" ondragstart="onDragStartProj(event,${jsArg(p.id)})" ondragend="clearDragCls()" class="px-2 py-1.5 flex items-center gap-1 text-xs font-semibold ${isSel ? 'text-indigo-900' : 'text-slate-700 hover:bg-slate-50'}">
+          <span class="text-slate-300 cursor-grab select-none text-[11px]" title="드래그하여 이동">⋮⋮</span>
+          <button type="button" onclick="state.expProjs[${jsArg(p.id)}]=!state.expProjs[${jsArg(p.id)}];renderMainSidebar()" class="w-4 text-slate-400 hover:text-slate-700 text-[10px] shrink-0">${isExp ? '▾' : '▸'}</button>
+          <button type="button" onclick="selectOrToggleProj(${jsArg(p.id)})" class="flex-1 text-left truncate">${esc(p.name)}</button>
+        </div>
+        ${isExp ? `<div class="px-2 pb-2 pt-1 space-y-0.5 border-t border-slate-100 bg-white">
+          ${folders.map(f => {
+            const cnt = state.data.mainTasks.filter(t => t.projectId === p.id && (f.id === 'ALL' ? (p.hasPreCompletion || !String(t.folderKey || '').startsWith('pre_comp_')) : t.folderKey === f.id)).length;
+            const act = isSel && state.selMainFolder === f.id;
+            return `<button type="button" onclick="selectFolder(${jsArg(p.id)},${jsArg(f.id)})" class="w-full flex items-center justify-between px-2 py-1 rounded text-[11px] ${act ? 'bg-indigo-600 text-white font-semibold' : 'text-slate-600 hover:bg-slate-100'}"><span class="truncate">${f.isPre ? '★ ' : ''}${esc(f.name)}</span><span class="text-[10px] opacity-80">${cnt}</span></button>`;
+          }).join('')}
+          ${!p.hasPreCompletion
+            ? `<button type="button" onclick="enablePreCompQuick(${jsArg(p.id)})" class="w-full mt-1 py-1 px-2 text-[10px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-dashed border-amber-300 rounded">+ 예비준공 추가 (발주처 요청)</button>`
+            : `<button type="button" onclick="togglePreComp(${jsArg(p.id)},false)" class="w-full mt-1 py-1 px-2 text-[10px] font-semibold text-rose-700 bg-rose-50/70 hover:bg-rose-100 border border-dashed border-rose-200 rounded">− 예비준공 폴더 삭제</button>`}
+        </div>` : ''}
+      </div>`;
+    }
+
+    function renderMainSidebar() {
+      const q = tval('main-proj-search').toLowerCase();
+      $('stat-proj-cnt').textContent = `과업 ${state.data.projects.length}건`;
+      $('stat-mtask-cnt').textContent = `이력 ${state.data.mainTasks.length}건`;
+      $('main-sidebar-tree').innerHTML = MAJOR_CATS.map(m => {
+        const mProjs = state.data.projects.filter(p => p.projectStatus === m && (!q || String(p.name || '').toLowerCase().includes(q) || String(p.client || '').toLowerCase().includes(q) || String(p.startYear || '').includes(q)));
+        const direct = mProjs.filter(p => !p.startYear), yrs = state.data.yearOrder[m] || [], isMExp = !!state.expMajor[m];
+        return `<div class="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+          <div ondragover="onDragOverBox(event,this)" ondragleave="onDragLeaveEl(event,this)" ondrop="onDropMajor(event,${jsArg(m)})" onclick="state.expMajor[${jsArg(m)}]=!state.expMajor[${jsArg(m)}];renderMainSidebar()" class="px-2.5 py-2 flex items-center justify-between cursor-pointer ${m === '진행중' ? 'bg-indigo-50 text-indigo-900' : 'bg-slate-200/70 text-slate-700'}">
+            <span class="text-xs font-bold">${isMExp ? '▾' : '▸'} ${m}</span><span class="px-1.5 py-0.5 text-[10px] font-bold bg-white/90 rounded-full">${mProjs.length}</span>
+          </div>
+          ${isMExp ? `<div class="p-1.5 space-y-1.5">
+            ${direct.length ? `<div ondragover="onDragOverBox(event,this)" ondragleave="onDragLeaveEl(event,this)" ondrop="onDropMajor(event,${jsArg(m)})" class="p-1.5 rounded-lg border border-dashed border-amber-300 bg-amber-50/50 space-y-1"><div class="text-[10px] font-bold text-amber-800 px-1">연도 미배치 과업 (${direct.length})</div>${direct.map(renderProjNode).join('')}</div>` : ''}
+            ${yrs.map(y => {
+              const yk = `${m}|${y}`, isYExp = !!state.expYear[yk], yP = mProjs.filter(p => p.startYear === y), noMn = yP.filter(p => !p.workType);
+              return `<div class="rounded-lg border border-slate-200 bg-white overflow-hidden">
+                <div draggable="true" ondragstart="onDragStartYear(event,${jsArg(m)},${jsArg(y)})" ondragend="clearDragCls()" ondragover="onDragOverYear(event,this)" ondragleave="onDragLeaveEl(event,this)" ondrop="onDropYear(event,this,${jsArg(m)},${jsArg(y)})" class="px-2 py-1.5 bg-slate-50 flex items-center justify-between gap-1 text-[11px] font-bold text-slate-700">
+                  <button type="button" onclick="state.expYear[${jsArg(yk)}]=!state.expYear[${jsArg(yk)}];renderMainSidebar()" class="flex items-center gap-1 flex-1 text-left truncate"><span class="text-slate-300 cursor-grab select-none">⋮⋮</span><span>${isYExp ? '▾' : '▸'} ${esc(y)}년</span><span class="text-[10px] font-normal text-slate-400">(${yP.length})</span></button>
+                  <div class="flex items-center gap-1 shrink-0 text-[10px]">
+                    <button type="button" onclick="event.stopPropagation();openMinorModal(${jsArg(m)},${jsArg(y)})" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold">+소분류</button>
+                    <button type="button" onclick="event.stopPropagation();openYearModal(${jsArg(m)},${jsArg(y)})" class="px-1 py-0.5 text-slate-400 hover:text-indigo-600">수정</button>
+                    <button type="button" onclick="event.stopPropagation();deleteYear(${jsArg(m)},${jsArg(y)})" class="px-1 py-0.5 text-slate-400 hover:text-rose-600">삭제</button>
+                  </div>
+                </div>
+                ${isYExp ? `<div class="p-1.5 space-y-1.5">
+                  ${noMn.length ? `<div ondragover="onDragOverYear(event,this)" ondragleave="onDragLeaveEl(event,this)" ondrop="onDropYear(event,this,${jsArg(m)},${jsArg(y)})" class="p-1 rounded border border-dashed border-sky-300 bg-sky-50/40 space-y-1"><div class="text-[10px] font-bold text-sky-800 px-1">소분류 미배치 (${noMn.length})</div>${noMn.map(renderProjNode).join('')}</div>` : ''}
+                  ${getMinors(m, y).map(mn => {
+                    const mk = `${yk}|${mn}`, isMnExp = !!state.expMinor[mk], mnP = yP.filter(p => p.workType === mn);
+                    if (!mnP.length && q) return '';
+                    return `<div ondragover="onDragOverBox(event,this)" ondragleave="onDragLeaveEl(event,this)" ondrop="onDropMinor(event,${jsArg(m)},${jsArg(y)},${jsArg(mn)})" class="rounded-md border border-slate-100 bg-slate-50/60">
+                      <div class="px-2 py-1 flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-600">
+                        <button type="button" onclick="state.expMinor[${jsArg(mk)}]=!state.expMinor[${jsArg(mk)}];renderMainSidebar()" class="flex-1 text-left truncate">${isMnExp ? '▾' : '▸'} 📁 ${esc(mn)} <span class="text-[10px] font-normal text-slate-400">(${mnP.length})</span></button>
+                        <div class="flex items-center gap-1 text-[10px] shrink-0"><button type="button" onclick="event.stopPropagation();openMinorModal(${jsArg(m)},${jsArg(y)},${jsArg(mn)})" class="text-slate-400 hover:text-indigo-600">수정</button><button type="button" onclick="event.stopPropagation();deleteMinor(${jsArg(m)},${jsArg(y)},${jsArg(mn)})" class="text-slate-400 hover:text-rose-600">삭제</button></div>
+                      </div>
+                      ${isMnExp && mnP.length ? `<div class="px-1.5 pb-1.5 space-y-1">${mnP.map(renderProjNode).join('')}</div>` : ''}
+                    </div>`;
+                  }).join('')}
+                </div>` : ''}
+              </div>`;
+            }).join('')}
+            ${!yrs.length && !direct.length ? '<div class="py-3 text-center text-[11px] text-slate-400">등록된 연도/과업 없음</div>' : ''}
+          </div>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function selectOrToggleProj(pid) {
+      if (state.selProjId === pid) state.expProjs[pid] = !state.expProjs[pid];
+      else { state.selProjId = pid; state.selMainFolder = 'ALL'; state.expProjs[pid] = true; }
+      renderMainSidebar(); renderProjSummary(); renderMainTaskTable();
+    }
+    function selectFolder(pid, fid) { state.selProjId = pid; state.selMainFolder = fid; renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); }
+
+    function enablePreCompQuick(pid) {
+      const p = state.data.projects.find(x => x.id === pid); if (!p) return;
+      p.hasPreCompletion = true; state.selProjId = pid; state.selMainFolder = 'pre_comp_appt'; state.expProjs[pid] = true;
+      saveData(); renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); showToast('예비준공임명 / 예비준공결과 폴더가 추가되었습니다.');
+    }
+
+    function togglePreComp(pid, checked) {
+      const p = state.data.projects.find(x => x.id === pid); if (!p) return;
+      if (checked) { p.hasPreCompletion = true; saveData(); renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); showToast('예비준공 폴더가 활성화되었습니다.'); return; }
+      const preCnt = state.data.mainTasks.filter(t => t.projectId === pid && String(t.folderKey || '').startsWith('pre_comp_')).length;
+      const off = () => {
+        p.hasPreCompletion = false;
+        if (String(state.selMainFolder || '').startsWith('pre_comp_')) state.selMainFolder = 'ALL';
+        saveData(); renderMainSidebar(); renderProjSummary(); renderMainTaskTable();
+        showToast(preCnt ? `예비준공 폴더 해제 완료 (기존 이력 ${preCnt}건 숨김 보존)` : '예비준공 폴더가 삭제되었습니다.');
+      };
+      if (preCnt) openConfirm('예비준공 폴더 삭제(해제)', `기존 예비준공 이력 ${preCnt}건이 있습니다.\n폴더를 삭제하면 이력은 숨김 보존되며 다시 추가 시 복원됩니다.`, off, () => renderProjSummary());
+      else off();
+    }
+
+    function toggleProjectStatus(pid) {
+      const p = state.data.projects.find(x => x.id === pid); if (!p) return;
+      const next = p.projectStatus === '진행중' ? '종료' : '진행중'; p.projectStatus = next;
+      if (p.startYear) {
+        if (!state.data.yearOrder[next].includes(p.startYear)) state.data.yearOrder[next].unshift(p.startYear);
+        const mns = getMinors(next, p.startYear); if (p.workType && !mns.includes(p.workType)) mns.push(p.workType);
+      }
+      expandPath(p); saveData(); renderMainSidebar(); renderProjSummary(); showToast(`과업 상태가 [${next}]로 변경되었습니다.`);
+    }
+
+    function renderProjSummary() {
+      const box = $('main-proj-summary'), p = state.data.projects.find(x => x.id === state.selProjId);
+      if (!p) { box.innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-400">좌측에서 과업을 선택하거나 [+ 신규 과업 등록]으로 추가해 주세요.</div>'; return; }
+      const pr = calcProgress(p.startDate, p.endDate), logs = p.replacementLogs || [];
+      const chip = (id, cls) => { const s = getSup(id); return s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${cls} hover:opacity-85">${esc(s.name)} <span class="font-normal opacity-75">(${esc(s.field)})</span></button>` : ''; };
+      box.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <button type="button" onclick="toggleProjectStatus(${jsArg(p.id)})" title="클릭하여 진행중/종료 전환" class="px-2 py-0.5 text-[10px] font-bold rounded-full border ${p.projectStatus === '진행중' ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100' : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'}">${esc(p.projectStatus)} ⇄</button>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-600">${p.startYear ? esc(p.startYear) + '년' : '연도 미배치'} · ${p.workType ? esc(p.workType) : '소분류 미배치'}</span>
+              <span class="text-[11px] text-slate-500 font-medium">${esc(p.client || '')}</span>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">${esc(p.name)}</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900 cursor-pointer"><input type="checkbox" ${p.hasPreCompletion ? 'checked' : ''} onchange="togglePreComp(${jsArg(p.id)},this.checked)" class="w-3.5 h-3.5 text-amber-600 rounded" />예비준공 (발주처 요청)</label>
+            <button type="button" onclick="openAssignModal(${jsArg(p.id)})" class="px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200">감리인 구성/교체</button>
+            <button type="button" onclick="openProjectModal(${jsArg(p.id)})" class="px-2.5 py-1.5 text-[11px] font-semibold bg-white hover:bg-indigo-50 text-indigo-700 rounded-lg border border-indigo-200">과업 수정</button>
+            <button type="button" onclick="deleteProject(${jsArg(p.id)})" class="px-2.5 py-1.5 text-[11px] font-semibold bg-white hover:bg-rose-50 text-rose-600 rounded-lg border border-rose-200">삭제</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><div class="text-[10px] text-slate-400">공사비</div><div class="font-bold text-slate-800 mt-0.5">${fmtWon(p.cost)}</div></div>
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><div class="flex justify-between text-[10px] text-slate-400"><span>용역기간</span><span class="font-bold text-indigo-600">${pr.dday} (${pr.pct}%)</span></div><div class="font-bold text-slate-800 mt-0.5">${esc(p.startDate)} ~ ${esc(p.endDate)}</div><div class="w-full h-1.5 bg-slate-200 rounded-full mt-1.5 overflow-hidden"><div class="h-full bg-indigo-500 rounded-full" style="width:${pr.pct}%"></div></div></div>
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 space-y-1">
+            <div class="flex flex-wrap items-center gap-1"><span class="text-[10px] font-bold text-slate-500">책임:</span>${(p.supervisors?.lead || []).map(id => chip(id, 'bg-slate-900 text-white border-slate-900')).join('') || '<span class="text-[11px] text-slate-400">미배정</span>'}</div>
+            <div class="flex flex-wrap items-center gap-1"><span class="text-[10px] font-bold text-slate-500">분야/비상주:</span>${(p.supervisors?.field || []).map(id => chip(id, 'bg-sky-50 text-sky-800 border-sky-200')).join('')}${(p.supervisors?.nonResident || []).map(id => chip(id, 'bg-emerald-50 text-emerald-800 border-emerald-200')).join('')}</div>
+          </div>
+        </div>
+        ${p.hasPreCompletion ? `<div class="flex flex-wrap items-center gap-2 pt-1 text-[11px]"><span class="font-bold text-amber-800">예비준공 빠른 등록:</span><button type="button" onclick="openMainTaskModal('','pre_comp_appt')" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold">+ 예비준공임명</button><button type="button" onclick="openMainTaskModal('','pre_comp_result')" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold">+ 예비준공결과</button></div>` : ''}
+        ${logs.length ? `<div class="pt-2 border-t border-slate-100 text-[11px] text-slate-600"><div class="flex items-center justify-between gap-2"><span class="truncate"><strong>감리인 교체 이력 (${logs.length}건):</strong> ${esc(logs[0])}</span>${logs.length > 1 ? `<button type="button" onclick="state.expRepLogs[${jsArg(p.id)}]=!state.expRepLogs[${jsArg(p.id)}];renderProjSummary()" class="text-indigo-600 font-semibold hover:underline shrink-0">${state.expRepLogs[p.id] ? '접기 ▴' : '전체보기 ▾'}</button>` : ''}</div>${state.expRepLogs[p.id] ? `<ul class="mt-1.5 pl-3 list-disc space-y-0.5 text-slate-500">${logs.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>` : ''}
+      </div>`;
+    }
+
+    // --- Project / Year / Minor / Assign CRUD ---
+    function refreshProjectModalMinors(prefer = null) {
+      const m = val('mp-status'), y = tval('mp-year'), sel = $('mp-worktype'), cur = prefer !== null ? prefer : sel.value;
+      if (!y) { sel.innerHTML = '<option value="">(연도 미지정 - 직속)</option>'; sel.disabled = true; return; }
+      sel.disabled = false;
+      const list = Array.isArray(state.data.minorFolders[`${m}|${y}`]) ? state.data.minorFolders[`${m}|${y}`] : DEFAULT_MINORS;
+      sel.innerHTML = optsHtml(list, x => x, x => x, '<option value="">(소분류 미배치)</option>');
+      if (cur && list.includes(cur)) sel.value = cur; else if (list.length && prefer === null && !cur) sel.value = list[0];
+    }
+    function syncYearFromStartDate() { const sd = val('mp-start'); if (sd.length >= 4 && !val('mp-id') && !tval('mp-year')) { $('mp-year').value = sd.slice(0, 4); refreshProjectModalMinors(); } }
+
+    function openProjectModal(pid = '') {
+      const p = pid ? state.data.projects.find(x => x.id === pid) : null;
+      $('mp-title').textContent = p ? '과업 정보 수정' : '신규 과업 등록';
+      setFields({ 'mp-id': p?.id || '', 'mp-status': p?.projectStatus || '진행중', 'mp-year': p ? p.startYear : todayStr().slice(0, 4), 'mp-name': p?.name || '', 'mp-client': p?.client || '', 'mp-cost': p ? (p.cost || 0) : '', 'mp-start': p?.startDate || todayStr(), 'mp-end': p?.endDate || todayStr() });
+      $('mp-pre').checked = !!p?.hasPreCompletion;
+      refreshProjectModalMinors(p ? p.workType : '건축'); openModal('modal-project');
+    }
+
+    function saveProject(e) {
+      e.preventDefault();
+      const startDate = val('mp-start'), endDate = val('mp-end');
+      if (startDate && endDate && startDate > endDate) return showToast('준공(예정)일은 착수일보다 빠를 수 없습니다.');
+      const id = val('mp-id'), startYear = tval('mp-year');
+      const obj = { projectStatus: val('mp-status'), startYear, workType: startYear ? tval('mp-worktype') : '', name: tval('mp-name'), client: tval('mp-client'), cost: Number(val('mp-cost') || 0), startDate, endDate, hasPreCompletion: $('mp-pre').checked };
+      let tp = id ? state.data.projects.find(x => x.id === id) : null;
+      if (tp) Object.assign(tp, obj);
+      else { tp = { id: 'p_' + Date.now(), ...obj, supervisors: { lead: [], field: [], nonResident: [] }, replacementLogs: [] }; state.data.projects.unshift(tp); state.selProjId = tp.id; state.selMainFolder = 'ALL'; }
+      if (tp) expandPath(tp);
+      saveData(); closeModal('modal-project'); renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); showToast(id ? '과업 정보가 수정되었습니다.' : '신규 과업이 등록되었습니다.');
+    }
+
+    function deleteProject(pid) {
+      const p = state.data.projects.find(x => x.id === pid);
+      openConfirm('과업 삭제', `[${p?.name || '선택 과업'}]과 하위 메인업무 이력을 삭제하시겠습니까?\n(삭제 직전 자동 백업되며, 연결된 서브업무는 공통/본사로 보존됩니다.)`, () => {
+        SnapshotStore.createLive(`과업 삭제 직전 (${String(p?.name || '').slice(0, 14)})`, state.data);
+        state.data.projects = state.data.projects.filter(x => x.id !== pid);
+        state.data.mainTasks = state.data.mainTasks.filter(t => t.projectId !== pid);
+        state.data.subTasks.forEach(t => { if (t.projectId === pid) t.projectId = ''; });
+        sanitizeSelectionState(); saveData(); renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); syncOpenDrawer(); showToast('자동 백업 후 과업이 삭제되었습니다.');
+      });
+    }
+
+    function openYearModal(om = '', oy = '') {
+      const ed = !!(om && oy);
+      $('my-title').textContent = ed ? '착공연도(중분류) 수정' : '착공연도(중분류) 추가'; $('my-submit-btn').textContent = ed ? '수정' : '추가';
+      setFields({ 'my-orig-major': om, 'my-orig-year': oy, 'my-major': om || '진행중', 'my-year': oy }); openModal('modal-year');
+    }
+    function saveYear(e) {
+      e.preventDefault();
+      const om = val('my-orig-major'), oy = val('my-orig-year'), nm = val('my-major'), ny = tval('my-year'); if (!ny) return;
+      if (om && oy) {
+        if (om === nm && oy === ny) return closeModal('modal-year');
+        const oa = state.data.yearOrder[om] || [], oi = oa.indexOf(oy); if (oi !== -1) oa.splice(oi, 1);
+        const omn = state.data.minorFolders[`${om}|${oy}`] || [...DEFAULT_MINORS]; delete state.data.minorFolders[`${om}|${oy}`];
+        const ta = state.data.yearOrder[nm] || [];
+        if (!ta.includes(ny)) { if (om === nm && oi !== -1) ta.splice(oi, 0, ny); else ta.unshift(ny); state.data.minorFolders[`${nm}|${ny}`] = [...omn]; }
+        else state.data.minorFolders[`${nm}|${ny}`] = Array.from(new Set([...(state.data.minorFolders[`${nm}|${ny}`] || [...DEFAULT_MINORS]), ...omn]));
+        state.data.projects.forEach(p => { if (p.projectStatus === om && p.startYear === oy) { p.projectStatus = nm; p.startYear = ny; } });
+        showToast(`${oy}년 → [${nm} > ${ny}년] 수정되었습니다.`);
+      } else {
+        if (!state.data.yearOrder[nm].includes(ny)) state.data.yearOrder[nm].unshift(ny);
+        getMinors(nm, ny); showToast(`[${nm} > ${ny}년] 폴더가 추가되었습니다.`);
+      }
+      state.expMajor[nm] = true; state.expYear[`${nm}|${ny}`] = true;
+      saveData(); closeModal('modal-year'); renderMainSidebar(); renderProjSummary();
+    }
+    function deleteYear(m, y) {
+      const n = state.data.projects.filter(p => p.projectStatus === m && p.startYear === y).length;
+      openConfirm(`${y}년 폴더 삭제`, n ? `소속 과업 ${n}건은 삭제되지 않고 [${m}] 대분류 직속(연도 미배치)으로 보존됩니다.` : `[${m} > ${y}년] 빈 연도 폴더를 삭제하시겠습니까?`, () => {
+        SnapshotStore.createLive(`연도 폴더 삭제 직전 (${m}/${y}년)`, state.data);
+        state.data.projects.forEach(p => { if (p.projectStatus === m && p.startYear === y) { p.startYear = ''; p.workType = ''; } });
+        state.data.yearOrder[m] = (state.data.yearOrder[m] || []).filter(x => x !== y); delete state.data.minorFolders[`${m}|${y}`];
+        saveData(); renderMainSidebar(); renderProjSummary(); showToast(n ? `${y}년 삭제 (${n}건 대분류 직속 보존)` : `${y}년 폴더 삭제 완료`);
+      });
+    }
+
+    function openMinorModal(m, y, on = '') {
+      $('mmn-title').textContent = on ? '소분류 폴더 수정' : '소분류 폴더 추가'; $('mmn-submit-btn').textContent = on ? '수정' : '추가'; $('mmn-path').textContent = `${m} > ${y}년`;
+      setFields({ 'mmn-major': m, 'mmn-year': y, 'mmn-orig-name': on, 'mmn-name': on }); openModal('modal-minor');
+    }
+    function saveMinor(e) {
+      e.preventDefault();
+      const m = val('mmn-major'), y = val('mmn-year'), on = val('mmn-orig-name'), nn = tval('mmn-name'); if (!nn) return;
+      const list = getMinors(m, y);
+      if (on) {
+        if (on !== nn) {
+          const i = list.indexOf(on);
+          if (list.includes(nn)) { if (i !== -1) list.splice(i, 1); } else if (i !== -1) list[i] = nn; else list.push(nn);
+          state.data.projects.forEach(p => { if (p.projectStatus === m && p.startYear === y && p.workType === on) p.workType = nn; });
+          showToast(`소분류 [${on}] → [${nn}] 수정되었습니다.`);
+        }
+      } else { if (list.includes(nn)) return showToast('이미 존재하는 소분류 폴더입니다.'); list.push(nn); showToast(`[${y}년 > ${nn}] 추가 완료`); }
+      state.expYear[`${m}|${y}`] = true; state.expMinor[`${m}|${y}|${nn}`] = true;
+      saveData(); closeModal('modal-minor'); renderMainSidebar(); renderProjSummary();
+    }
+    function deleteMinor(m, y, mn) {
+      const n = state.data.projects.filter(p => p.projectStatus === m && p.startYear === y && p.workType === mn).length;
+      openConfirm(`소분류 [${mn}] 삭제`, n ? `소속 과업 ${n}건은 [${y}년] 직속(소분류 미배치)으로 유지됩니다.` : `[${y}년 > ${mn}] 빈 소분류 폴더를 삭제하시겠습니까?`, () => {
+        SnapshotStore.createLive(`소분류 삭제 직전 (${y}년/${mn})`, state.data);
+        state.data.projects.forEach(p => { if (p.projectStatus === m && p.startYear === y && p.workType === mn) p.workType = ''; });
+        state.data.minorFolders[`${m}|${y}`] = getMinors(m, y).filter(x => x !== mn);
+        saveData(); renderMainSidebar(); renderProjSummary(); showToast(n ? `[${mn}] 삭제 (${n}건 ${y}년 직속 보존)` : `[${mn}] 삭제 완료`);
+      });
+    }
+
+    function openAssignModal(pid) { const p = state.data.projects.find(x => x.id === pid); if (!p) return; state.assignProjId = pid; $('ma-proj-name').textContent = p.name; renderAssignModal(); openModal('modal-assign'); }
+    function renderAssignModal() {
+      const p = state.data.projects.find(x => x.id === state.assignProjId); if (!p) return;
+      const opts = supOptsHtml();
+      const sec = (k, ttl, cls) => `<div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2"><div class="font-bold text-slate-800">${ttl} (${(p.supervisors[k] || []).length}명)</div><div class="flex flex-wrap gap-1.5">${(p.supervisors[k] || []).map(id => { const s = getSup(id); return s ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${cls}">${esc(s.name)} (${esc(s.field)}) <button type="button" onclick="modProjSup(${jsArg(k)},${jsArg(id)},false)" class="font-bold hover:text-rose-500">×</button></span>` : ''; }).join('') || '<span class="text-slate-400 text-[11px]">배정 인원 없음</span>'}</div><div class="flex gap-2 pt-1"><select id="ma-add-${k}" class="flex-1 inp">${opts}</select><button type="button" onclick="modProjSup(${jsArg(k)},val('ma-add-${k}'),true)" class="px-3 py-1.5 bg-indigo-600 text-white font-semibold rounded-lg text-xs shrink-0">배정 추가</button></div></div>`;
+      $('ma-body').innerHTML = sec('lead', '책임감리', 'bg-slate-900 text-white border-slate-900') + sec('field', '분야별 감리', 'bg-sky-50 text-sky-800 border-sky-200') + sec('nonResident', '비상주 감리', 'bg-emerald-50 text-emerald-800 border-emerald-200') + '<p class="text-[11px] text-slate-500">※ 교체·해제 시 기존 처리 업무 이력은 보존되며 교체 이력이 자동 기록됩니다.</p>';
+    }
+    function modProjSup(k, id, isAdd) {
+      const p = state.data.projects.find(x => x.id === state.assignProjId); if (!p || !id || (isAdd && !getSup(id))) return;
+      if (isAdd) { if (p.supervisors[k].includes(id)) return; p.supervisors[k].push(id); }
+      else p.supervisors[k] = p.supervisors[k].filter(x => x !== id);
+      const s = getSup(id); p.replacementLogs ||= [];
+      p.replacementLogs.unshift(`${todayStr()} ${s?.name || id} ${isAdd ? '배정' : '교체/해제'} (${ROLE_KR[k] || k}${isAdd ? '' : ' · 기존 이력 보존'})`);
+      saveData(); renderAssignModal(); renderProjSummary(); syncOpenDrawer(); showToast(`${s?.name || ''} 감리인이 ${isAdd ? '배정' : '해제'}되었습니다.`);
+    }
+
+    // --- Main Task Table & CRUD ---
+    function toggleMainSort() { state.mainSortDesc = !state.mainSortDesc; $('main-sort-btn').textContent = state.mainSortDesc ? '최신순 ▾' : '과거순 ▴'; renderMainTaskTable(); }
+    function renderMainTaskTable() {
+      sanitizeSelectionState();
+      const p = state.data.projects.find(x => x.id === state.selProjId), tbody = $('main-task-tbody');
+      if (!p) { $('main-folder-title').textContent = '선택된 과업 없음'; $('main-folder-count').textContent = '0건'; $('main-folder-desc').textContent = '과업을 등록하거나 선택해 주세요.'; tbody.innerHTML = '<tr><td colspan="8" class="py-12 text-center text-slate-400">선택된 과업이 없습니다.</td></tr>'; return; }
+      const fm = MAIN_FOLDERS.find(x => x.id === state.selMainFolder) || MAIN_FOLDERS[0];
+      $('main-folder-title').textContent = fm.name; $('main-folder-desc').textContent = fm.desc;
+      const q = tval('main-task-search').toLowerCase(), stF = val('main-task-status');
+      let list = state.data.mainTasks.filter(t => t.projectId === p.id && (state.selMainFolder === 'ALL' ? (p.hasPreCompletion || !String(t.folderKey || '').startsWith('pre_comp_')) : t.folderKey === state.selMainFolder));
+      if (stF !== 'ALL') list = list.filter(t => t.status === stF);
+      if (q) list = list.filter(t => (String(t.title || '') + ' ' + String(t.memo || '') + ' ' + String(getSup(t.supervisorId)?.name || '')).toLowerCase().includes(q));
+      list.sort((a, b) => state.mainSortDesc ? String(b.reqDate || '').localeCompare(String(a.reqDate || '')) : String(a.reqDate || '').localeCompare(String(b.reqDate || '')));
+      $('main-folder-count').textContent = `${list.length}건`;
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-12 text-center text-slate-400">등록된 이력이 없습니다.${fm.isPre ? `<div class="mt-2"><button type="button" onclick="openMainTaskModal('',${jsArg(fm.id)})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg">+ ${esc(fm.name)} 등록</button></div>` : ''}</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(t => {
+        const s = getSup(t.supervisorId);
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${esc(t.reqDate || '-')}</td><td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${esc(t.compDate || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded ${String(t.folderKey || '').startsWith('pre_comp_') ? 'bg-amber-50 text-amber-800' : 'bg-indigo-50 text-indigo-700'} font-semibold text-[11px]">${esc(getFolderName(t.folderKey))}</span></td><td class="py-2.5 px-3 font-semibold text-slate-800">${esc(t.title)}</td><td class="py-2.5 px-3 whitespace-nowrap">${s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="font-bold text-indigo-700 hover:underline">${esc(s.name)} <span class="font-normal text-[10px] text-slate-500">(${esc(s.field)})</span></button>` : '<span class="text-slate-400">미지정/삭제됨</span>'}</td><td class="py-2.5 px-3 text-center">${statusBadge(t.status)}</td><td class="py-2.5 px-3 text-slate-600">${esc(t.memo || '-')}</td><td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1"><button type="button" onclick="openMainTaskModal(${jsArg(t.id)})" class="text-slate-500 hover:text-indigo-600 font-medium">수정</button><button type="button" onclick="deleteMainTask(${jsArg(t.id)})" class="text-slate-400 hover:text-rose-600 font-medium">삭제</button></td></tr>`;
+      }).join('');
+    }
+
+    function openMainTaskModal(tid = '', preset = '') {
+      const p = state.data.projects.find(x => x.id === state.selProjId); if (!p) return showToast('먼저 과업을 등록하거나 선택해 주세요.');
+      if (!state.data.supervisors.length) return showToast('감리인 DB에 등록된 인원이 없습니다. 먼저 감리인을 등록해 주세요.');
+      const t = tid ? state.data.mainTasks.find(x => x.id === tid) : null;
+      const isMissingSup = !!(t && t.supervisorId && !getSup(t.supervisorId));
+      $('mmt-title').textContent = t ? '업무 이력 수정' : '업무 이력 추가';
+      $('mmt-folder').innerHTML = optsHtml(MAIN_FOLDERS.filter(f => f.id !== 'ALL'), f => f.id, f => f.name + (f.isPre && !p.hasPreCompletion ? ' (선택 시 폴더 자동 추가)' : ''));
+      $('mmt-sup').innerHTML = supOptsHtml(isMissingSup ? t.supervisorId : '');
+      setFields({ 'mmt-id': t?.id || '', 'mmt-folder': t ? t.folderKey : (preset || (state.selMainFolder !== 'ALL' ? state.selMainFolder : 'progress_appt')), 'mmt-status': t?.status || '진행중', 'mmt-req': t?.reqDate || todayStr(), 'mmt-done': t?.compDate || '', 'mmt-sup': t ? (isMissingSup ? '' : (t.supervisorId || '')) : (p.supervisors?.lead?.[0] || state.data.supervisors[0]?.id || ''), 'mmt-text': t?.title || '', 'mmt-memo': t?.memo || '' });
+      openModal('modal-mtask');
+    }
+    function saveMainTask(e) {
+      e.preventDefault(); const p = state.data.projects.find(x => x.id === state.selProjId); if (!p) return;
+      const reqDate = val('mmt-req'), compDate = val('mmt-done'), supId = val('mmt-sup');
+      if (reqDate && compDate && compDate < reqDate) return showToast('완료일은 요청/발생일보다 빠를 수 없습니다.');
+      if (!supId || !getSup(supId)) return showToast('유효한 담당 감리인을 선택해 주세요.');
+      const id = val('mmt-id'), fk = val('mmt-folder'), autoPre = String(fk).startsWith('pre_comp_') && !p.hasPreCompletion;
+      if (autoPre) p.hasPreCompletion = true;
+      const obj = { projectId: p.id, folderKey: fk, status: val('mmt-status'), reqDate, compDate, supervisorId: supId, title: tval('mmt-text'), memo: tval('mmt-memo') };
+      if (id) { const t = state.data.mainTasks.find(x => x.id === id); if (t) Object.assign(t, obj); }
+      else state.data.mainTasks.unshift({ id: 'mt_' + Date.now(), ...obj });
+      saveData(); closeModal('modal-mtask'); renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); syncOpenDrawer();
+      showToast(autoPre ? '예비준공 폴더 자동 추가 및 이력이 저장되었습니다.' : '업무 이력이 저장되었습니다.');
+    }
+    function deleteMainTask(tid) {
+      openConfirm('이력 삭제', '선택한 업무 이력을 삭제하시겠습니까? (삭제 직전 자동 백업됩니다.)', () => {
+        SnapshotStore.createLive('메인업무 이력 삭제 직전', state.data);
+        state.data.mainTasks = state.data.mainTasks.filter(t => t.id !== tid);
+        saveData(); renderMainSidebar(); renderMainTaskTable(); syncOpenDrawer(); showToast('업무 이력이 삭제되었습니다.');
+      });
+    }
+
+    // =========================================================================
+    // 4. SUB WORK
+    // =========================================================================
+    function renderSubSidebar() {
+      sanitizeSelectionState();
+      const list = [{ id: 'ALL', name: '전체 보기', isSystem: true }, ...state.data.subCategories];
+      $('sub-sidebar-list').innerHTML = list.map(c => {
+        const cnt = state.data.subTasks.filter(t => c.id === 'ALL' || t.catId === c.id).length, act = state.selSubCat === c.id;
+        return `<div class="flex items-center gap-1"><button type="button" onclick="state.selSubCat=${jsArg(c.id)};renderSubSidebar();renderSubTaskTable()" class="flex-1 flex justify-between px-3 py-2 rounded-lg text-xs font-semibold ${act ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'}"><span class="truncate">${esc(c.name)}</span><span class="text-[11px] opacity-80">${cnt}</span></button>${!c.isSystem ? `<div class="flex flex-col text-[10px] shrink-0"><button type="button" onclick="openSubCatModal(${jsArg(c.id)})" class="text-slate-400 hover:text-indigo-600">수정</button><button type="button" onclick="deleteSubCat(${jsArg(c.id)})" class="text-slate-400 hover:text-rose-600">삭제</button></div>` : ''}</div>`;
+      }).join('');
+    }
+    function openSubCatModal(id = '') { const c = id ? state.data.subCategories.find(x => x.id === id) : null; $('msc-title').textContent = c ? '카테고리 수정' : '서브업무 카테고리 추가'; setFields({ 'msc-id': c?.id || '', 'msc-name': c?.name || '' }); openModal('modal-subcat'); }
+    function saveSubCat(e) {
+      e.preventDefault(); const id = val('msc-id'), nm = tval('msc-name'); if (!nm) return;
+      if (id) { const c = state.data.subCategories.find(x => x.id === id); if (c) c.name = nm; }
+      else state.data.subCategories.push({ id: 'sc_' + Date.now(), name: nm, isSystem: false });
+      saveData(); closeModal('modal-subcat'); renderSubSidebar(); renderSubTaskTable(); syncOpenDrawer(); showToast('카테고리가 저장되었습니다.');
+    }
+    function deleteSubCat(id) {
+      const n = state.data.subTasks.filter(t => t.catId === id).length;
+      openConfirm('카테고리 삭제', n ? `소속 서브업무 ${n}건은 '기타(미분류)'로 안전 이관됩니다.` : '사용자 정의 카테고리를 삭제하시겠습니까?', () => {
+        SnapshotStore.createLive(`서브 카테고리 삭제 직전 (${getSubCatName(id)})`, state.data);
+        if (n) { if (!state.data.subCategories.some(c => c.id === 'etc_sub')) state.data.subCategories.push({ id: 'etc_sub', name: '기타(미분류)', isSystem: true }); state.data.subTasks.forEach(t => { if (t.catId === id) t.catId = 'etc_sub'; }); }
+        state.data.subCategories = state.data.subCategories.filter(c => c.id !== id); if (state.selSubCat === id) state.selSubCat = 'ALL';
+        saveData(); renderSubSidebar(); renderSubTaskTable(); syncOpenDrawer(); showToast(n ? `삭제 완료 (${n}건 '기타(미분류)' 이관)` : '카테고리가 삭제되었습니다.');
+      });
+    }
+    function renderSubTaskTable() {
+      sanitizeSelectionState();
+      const q = tval('sub-task-search').toLowerCase(), stF = val('sub-task-status');
+      $('sub-folder-title').textContent = state.selSubCat === 'ALL' ? '전체 보기' : getSubCatName(state.selSubCat);
+      let list = state.data.subTasks.filter(t => state.selSubCat === 'ALL' || t.catId === state.selSubCat);
+      if (stF !== 'ALL') list = list.filter(t => t.status === stF);
+      if (q) list = list.filter(t => (String(t.title || '') + ' ' + String(t.note || '') + ' ' + String(getSup(t.supervisorId)?.name || '') + ' ' + String(state.data.projects.find(x => x.id === t.projectId)?.name || '')).toLowerCase().includes(q));
+      list.sort((a, b) => String(b.reqDate || '').localeCompare(String(a.reqDate || '')));
+      $('sub-folder-count').textContent = `${list.length}건`;
+      $('sub-task-tbody').innerHTML = list.length ? list.map(t => {
+        const s = getSup(t.supervisorId), p = state.data.projects.find(x => x.id === t.projectId);
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 whitespace-nowrap">${esc(t.reqDate || '-')}</td><td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${esc(t.compDate || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold text-[11px]">${esc(getSubCatName(t.catId))}</span></td><td class="py-2.5 px-3 text-slate-600 truncate max-w-[180px]">${esc(p ? p.name : '공통/본사')}</td><td class="py-2.5 px-3 font-semibold">${esc(t.title)}</td><td class="py-2.5 px-3 whitespace-nowrap">${s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="font-bold text-indigo-700 hover:underline">${esc(s.name)}</button>` : '<span class="text-slate-400">미지정</span>'}</td><td class="py-2.5 px-3 text-center">${statusBadge(t.status)}</td><td class="py-2.5 px-3 text-slate-600">${esc(t.note || '-')}</td><td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1"><button type="button" onclick="openSubTaskModal(${jsArg(t.id)})" class="text-slate-500 hover:text-indigo-600 font-medium">수정</button><button type="button" onclick="deleteSubTask(${jsArg(t.id)})" class="text-slate-400 hover:text-rose-600 font-medium">삭제</button></td></tr>`;
+      }).join('') : '<tr><td colspan="9" class="py-10 text-center text-slate-400">조회된 서브업무가 없습니다.</td></tr>';
+    }
+    function openSubTaskModal(id = '') {
+      if (!state.data.supervisors.length) return showToast('감리인 DB에 등록된 인원이 없습니다. 먼저 감리인을 등록해 주세요.');
+      const t = id ? state.data.subTasks.find(x => x.id === id) : null;
+      const isMissingSup = !!(t && t.supervisorId && !getSup(t.supervisorId));
+      $('mst-title').textContent = t ? '서브업무 수정' : '서브업무 등록';
+      $('mst-cat').innerHTML = optsHtml(state.data.subCategories, c => c.id, c => c.name);
+      $('mst-proj').innerHTML = optsHtml(state.data.projects, p => p.id, p => p.name, '<option value="">공통/본사 (과업 미연결)</option>');
+      $('mst-sup').innerHTML = supOptsHtml(isMissingSup ? t.supervisorId : '');
+      setFields({ 'mst-id': t?.id || '', 'mst-cat': t ? t.catId : (state.selSubCat !== 'ALL' ? state.selSubCat : (state.data.subCategories[0]?.id || '')), 'mst-status': t?.status || '진행중', 'mst-req': t?.reqDate || todayStr(), 'mst-done': t?.compDate || '', 'mst-proj': t?.projectId || '', 'mst-sup': t ? (isMissingSup ? '' : (t.supervisorId || '')) : (state.data.supervisors[0]?.id || ''), 'mst-text': t?.title || '', 'mst-note': t?.note || '' });
+      openModal('modal-stask');
+    }
+    function saveSubTask(e) {
+      e.preventDefault();
+      const reqDate = val('mst-req'), compDate = val('mst-done'), supId = val('mst-sup');
+      if (reqDate && compDate && compDate < reqDate) return showToast('완료일은 발생일보다 빠를 수 없습니다.');
+      if (!supId || !getSup(supId)) return showToast('유효한 담당 감리인을 선택해 주세요.');
+      const id = val('mst-id');
+      const obj = { catId: val('mst-cat'), status: val('mst-status'), reqDate, compDate, projectId: val('mst-proj'), supervisorId: supId, title: tval('mst-text'), note: tval('mst-note') };
+      if (id) { const t = state.data.subTasks.find(x => x.id === id); if (t) Object.assign(t, obj); }
+      else state.data.subTasks.unshift({ id: 'st_' + Date.now(), ...obj });
+      saveData(); closeModal('modal-stask'); renderSubSidebar(); renderSubTaskTable(); syncOpenDrawer(); showToast('서브업무가 저장되었습니다.');
+    }
+    function deleteSubTask(id) {
+      openConfirm('서브업무 삭제', '선택한 서브업무를 삭제하시겠습니까?', () => {
+        SnapshotStore.createLive('서브업무 삭제 직전', state.data);
+        state.data.subTasks = state.data.subTasks.filter(t => t.id !== id);
+        saveData(); renderSubSidebar(); renderSubTaskTable(); syncOpenDrawer(); showToast('서브업무가 삭제되었습니다.');
+      });
+    }
+
+    // =========================================================================
+    // 5. BIDDING WORK
+    // =========================================================================
+    function updateBidFilters() {
+      const regs = Array.from(new Set(state.data.bids.map(b => b.region).filter(Boolean))).sort();
+      const bldgs = Array.from(new Set(state.data.bids.map(b => b.bldgType).filter(Boolean))).sort();
+      const pr = val('bid-filter-region'), pb = val('bid-filter-bldg');
+      $('bid-filter-region').innerHTML = optsHtml(regs, x => x, x => x, '<option value="ALL">지역: 전체</option>');
+      $('bid-filter-bldg').innerHTML = optsHtml(bldgs, x => x, x => x, '<option value="ALL">건축물 종류: 전체</option>');
+      $('bid-filter-region').value = regs.includes(pr) ? pr : 'ALL'; $('bid-filter-bldg').value = bldgs.includes(pb) ? pb : 'ALL';
+    }
+    function switchBidTab(tab) {
+      state.bidTab = tab;
+      $('bid-cnt-proposal').textContent = state.data.bids.filter(b => b.bidType === 'proposal').length;
+      $('bid-cnt-no_proposal').textContent = state.data.bids.filter(b => b.bidType === 'no_proposal').length;
+      setTabClasses(['bid-subtab-proposal', 'bid-subtab-no_proposal'], `bid-subtab-${tab}`,
+        'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-sm',
+        'px-3.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900');
+      renderBidList();
+    }
+    function renderBidList() {
+      const q = tval('bid-search').toLowerCase(), rf = val('bid-filter-region'), bf = val('bid-filter-bldg'), ivf = val('bid-filter-intv'), resf = val('bid-filter-res');
+      let list = state.data.bids.filter(b => b.bidType === state.bidTab);
+      if (rf !== 'ALL') list = list.filter(b => b.region === rf);
+      if (bf !== 'ALL') list = list.filter(b => b.bldgType === bf);
+      if (resf !== 'ALL') list = list.filter(b => b.result === resf);
+      if (ivf === 'YES') list = list.filter(b => b.interviewMethod === '대면면접' || b.interviewMethod === '면접 실시');
+      if (ivf === 'NO') list = list.filter(b => b.interviewMethod === '서면' || b.interviewMethod === '면접 미실시');
+      if (q) list = list.filter(b => (String(b.name || '') + ' ' + String(b.client || '') + ' ' + String(b.note || '') + ' ' + (b.interviewQAs || []).map(x => `${x.q || ''} ${x.a || ''}`).join(' ')).toLowerCase().includes(q));
+      $('bid-res-cnt').textContent = `조회 ${list.length}건`;
+      $('bid-list-container').innerHTML = list.length ? list.map(b => {
+        const hasIntv = b.interviewMethod === '대면면접' || b.interviewMethod === '면접 실시', subD = calcDDay(b.submitDate), intD = calcDDay(b.interviewDate);
+        const lead = getSup(b.leadSupId), flds = (b.fieldSupIds || []).map(getSup).filter(Boolean), qas = b.interviewQAs || [], qaOpen = !!state.expBidQAs[b.id];
+        return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">${esc(b.region)}</span>
+                <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold">${esc(b.bldgType)}</span>
+                <span class="px-2 py-0.5 rounded ${hasIntv ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'} font-bold">${esc(b.interviewMethod)}</span>
+                ${subD ? `<span class="px-2 py-0.5 rounded font-bold ${subD.cls}">제출 ${subD.text}</span>` : ''}${hasIntv && intD ? `<span class="px-2 py-0.5 rounded font-bold ${intD.cls}">면접 ${intD.text}</span>` : ''}
+              </div>
+              <h3 class="text-sm font-bold text-slate-900">${esc(b.name)}</h3>
+              <div class="text-xs text-slate-600">발주청: <strong>${esc(b.client)}</strong> · 금액: <strong>${fmtWon(b.amount)}</strong> · 기간: ${esc(b.period)}${b.submitDate ? ` · 제출기한: ${esc(b.submitDate)}` : ''}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <select onchange="updateBidQuick(${jsArg(b.id)},'result',this.value)" class="px-2.5 py-1.5 text-xs font-bold rounded-lg border ${resStyle(b.result)}">${['진행중', '낙찰', '탈락'].map(r => `<option value="${r}" ${b.result === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
+              <button type="button" onclick="openBidModal(${jsArg(b.id)})" class="px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200">수정</button>
+              <button type="button" onclick="deleteBid(${jsArg(b.id)})" class="px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-white hover:bg-rose-50 rounded-lg border border-rose-200">삭제</button>
+            </div>
+          </div>
+          ${b.bidType === 'proposal' ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"><div><div class="font-bold text-slate-700 mb-0.5">질의회신 (기한: ${esc(b.qaDeadline || '-')} / 회신: ${esc(b.qaReplyDate || '-')})</div><div class="text-slate-600 whitespace-pre-line">${esc(b.qaContent || '-')}</div>${(b.officialName || b.officialPhone) ? `<div class="mt-1 text-[11px] text-slate-500">담당: ${esc(b.officialName)} ${b.officialPhone ? `<button type="button" onclick="copyText(${jsArg(b.officialPhone)},'공무원 연락처')" class="text-indigo-700 font-semibold hover:underline">${esc(b.officialPhone)}</button>` : ''}</div>` : ''}</div><div><div class="font-bold text-slate-700 mb-0.5">작성 제한사항</div><div class="text-slate-600 whitespace-pre-line">${esc(b.restrictions || '-')}</div></div></div>` : ''}
+          ${hasIntv ? `<div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-3"><span><strong>면접 연습일:</strong> ${esc(b.practiceDate || '-')}</span><span><strong>면접 시행일:</strong> ${esc(b.interviewDate || '-')}</span></div>
+              <label class="flex items-center gap-1.5 cursor-pointer bg-white px-2.5 py-0.5 rounded-full border border-indigo-200"><input type="checkbox" ${b.docDelivered ? 'checked' : ''} onchange="updateBidQuick(${jsArg(b.id)},'docDelivered',this.checked)" class="w-3.5 h-3.5 text-indigo-600 rounded" /><span class="text-[11px] font-bold ${b.docDelivered ? 'text-indigo-700' : 'text-slate-500'}">${b.docDelivered ? '✓ 서류전달 완료' : '서류 미전달'}</span></label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2"><span class="font-bold text-slate-600">책임:</span>${lead ? `<button type="button" onclick="openDrawer(${jsArg(lead.id)})" class="px-2 py-0.5 rounded bg-slate-900 text-white font-semibold text-[11px] hover:opacity-85">${esc(lead.name)} (${esc(lead.field)})</button>` : '<span class="text-slate-400">미배정</span>'}<span class="font-bold text-slate-600 ml-2">분야:</span>${flds.map(f => `<button type="button" onclick="openDrawer(${jsArg(f.id)})" class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-semibold text-[11px] hover:bg-sky-200">${esc(f.name)} (${esc(f.field)})</button>`).join('') || '<span class="text-slate-400">미배정</span>'}</div>
+            <div class="pt-2 border-t border-indigo-200/70 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" onclick="state.expBidQAs[${jsArg(b.id)}]=!state.expBidQAs[${jsArg(b.id)}];renderBidList()" class="font-bold text-indigo-900 hover:underline">${qaOpen ? '▾' : '▸'} 면접 질의응답 (Q&A ${qas.length}건)</button>
+                <button type="button" onclick="addCardQA(${jsArg(b.id)})" class="px-2 py-0.5 text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded">+ Q&A 추가</button>
+              </div>
+              ${qaOpen ? `<div class="space-y-2">${qas.map((qa, i) => `<div class="p-2.5 bg-white rounded-lg border border-indigo-100 space-y-1.5"><div class="flex items-center justify-between"><span class="font-bold text-indigo-700 text-[11px]">질문 ${i + 1} / 답변 ${i + 1}</span><button type="button" onclick="delCardQA(${jsArg(b.id)},${i})" class="text-[11px] font-semibold text-rose-500">삭제</button></div><input type="text" value="${esc(qa.q)}" oninput="updateCardQA(${jsArg(b.id)},${i},'q',this.value)" onblur="flushPendingSave()" placeholder="질문 ${i + 1}" class="inp" /><textarea rows="2" oninput="updateCardQA(${jsArg(b.id)},${i},'a',this.value)" onblur="flushPendingSave()" placeholder="답변 ${i + 1}" class="inp">${esc(qa.a)}</textarea></div>`).join('') || '<div class="text-slate-400 text-[11px]">등록된 질의응답이 없습니다.</div>'}</div>` : ''}
+            </div>
+          </div>` : ''}
+          <div class="flex items-center gap-2 text-xs bg-slate-50 px-3 py-2 rounded-lg border border-slate-100"><span class="font-bold text-slate-500 shrink-0">비고:</span><input type="text" value="${esc(b.note || '')}" oninput="updateBidQuick(${jsArg(b.id)},'note',this.value)" onblur="flushPendingSave()" placeholder="자유롭게 비고를 입력하세요..." class="flex-1 bg-transparent border-b border-transparent focus:border-indigo-400 focus:outline-none text-slate-700" /></div>
+        </div>`;
+      }).join('') : '<div class="py-16 text-center text-xs text-slate-400">조회된 입찰 건이 없습니다.</div>';
+    }
+    function updateBidQuick(id, k, v) {
+      const b = state.data.bids.find(x => x.id === id); if (!b) return;
+      b[k] = v;
+      if (k === 'note') debouncedSaveData(400);
+      else { saveData(); renderBidList(); syncOpenDrawer(); }
+    }
+    function addCardQA(id) { const b = state.data.bids.find(x => x.id === id); if (!b) return; (b.interviewQAs ||= []).push({ q: '', a: '' }); state.expBidQAs[id] = true; saveData(); renderBidList(); syncOpenDrawer(); }
+    function updateCardQA(id, i, f, v) { const b = state.data.bids.find(x => x.id === id); if (b?.interviewQAs?.[i]) { b.interviewQAs[i][f] = v; debouncedSaveData(400); } }
+    function delCardQA(id, i) { const b = state.data.bids.find(x => x.id === id); if (b?.interviewQAs) { b.interviewQAs.splice(i, 1); saveData(); renderBidList(); syncOpenDrawer(); } }
+
+    function toggleBidForm() {
+      const bt = document.querySelector('input[name="mbType"]:checked')?.value || 'proposal', isP = bt === 'proposal';
+      const pIv = document.querySelector('input[name="mbPropIntv"]:checked')?.value || '서면', npIv = document.querySelector('input[name="mbNoPropIntv"]:checked')?.value || '면접 미실시';
+      $('mb-submit-wrap').classList.toggle('hidden', !isP); $('mb-prop-sec').classList.toggle('hidden', !isP); $('mb-noprop-sec').classList.toggle('hidden', isP);
+      $('mb-intv-sec').classList.toggle('hidden', !((isP && pIv === '대면면접') || (!isP && npIv === '면접 실시')));
+    }
+    function renderBidFormSlots() {
+      const lead = getSup(state.mbLeadId), flds = state.mbFieldIds.map(getSup).filter(Boolean);
+      $('mb-lead-slot').innerHTML = lead ? `<div class="flex items-center justify-between px-2 py-1 bg-slate-900 text-white rounded text-[11px]"><span><strong>${esc(lead.name)}</strong> (${esc(lead.field)})</span><button type="button" onclick="state.mbLeadId='';renderBidFormSlots()" class="text-rose-300 font-bold">×</button></div>` : '<div class="text-slate-400 text-[11px]">미지정</div>';
+      $('mb-field-slot').innerHTML = flds.length ? flds.map(f => `<div class="flex items-center justify-between px-2 py-1 bg-sky-50 border border-sky-200 text-sky-900 rounded text-[11px]"><span><strong>${esc(f.name)}</strong> (${esc(f.field)})</span><button type="button" onclick="state.mbFieldIds=state.mbFieldIds.filter(x=>x!==${jsArg(f.id)});renderBidFormSlots()" class="text-rose-500 font-bold">×</button></div>`).join('') : '<div class="text-slate-400 text-[11px]">미지정</div>';
+    }
+    function renderBidFormQAs() {
+      $('mb-qa-list').innerHTML = state.mbQAs.length ? state.mbQAs.map((qa, i) => `<div class="p-2.5 bg-white rounded-lg border border-indigo-100 space-y-1.5"><div class="flex items-center justify-between"><span class="font-bold text-indigo-700 text-[11px]">질문 ${i + 1} / 답변 ${i + 1}</span><button type="button" onclick="state.mbQAs.splice(${i},1);renderBidFormQAs()" class="text-[11px] font-semibold text-rose-500">삭제</button></div><input type="text" value="${esc(qa.q)}" oninput="state.mbQAs[${i}].q=this.value" placeholder="질문 ${i + 1}" class="inp" /><textarea rows="2" oninput="state.mbQAs[${i}].a=this.value" placeholder="답변 ${i + 1}" class="inp">${esc(qa.a)}</textarea></div>`).join('') : '<div class="text-slate-400 text-[11px]">등록된 질의응답이 없습니다.</div>';
+    }
+    const addBidFormQA = () => { state.mbQAs.push({ q: '', a: '' }); renderBidFormQAs(); };
+
+    function openBidModal(id = '') {
+      const b = id ? state.data.bids.find(x => x.id === id) : null, bt = b ? b.bidType : state.bidTab;
+      $('mb-title').textContent = b ? '입찰 건 수정' : '입찰 건 등록';
+      document.querySelectorAll('input[name="mbType"]').forEach(r => r.checked = r.value === bt);
+      document.querySelectorAll('input[name="mbPropIntv"]').forEach(r => r.checked = r.value === (b?.bidType === 'proposal' && b.interviewMethod === '대면면접' ? '대면면접' : '서면'));
+      document.querySelectorAll('input[name="mbNoPropIntv"]').forEach(r => r.checked = r.value === (b?.bidType === 'no_proposal' && b.interviewMethod === '면접 실시' ? '면접 실시' : '면접 미실시'));
+      setFields({ 'mb-id': b?.id || '', 'mb-res': b?.result || '진행중', 'mb-region': b?.region || '', 'mb-client': b?.client || '', 'mb-bldg': b?.bldgType || '', 'mb-name': b?.name || '', 'mb-amount': b ? (b.amount || 0) : '', 'mb-period': b?.period || '24개월', 'mb-submit': b?.submitDate || '', 'mb-qa-due': b?.qaDeadline || '', 'mb-qa-reply': b?.qaReplyDate || '', 'mb-off-name': b?.officialName || '', 'mb-off-phone': b?.officialPhone || '', 'mb-qa-content': b?.qaContent || '', 'mb-restrict': b?.restrictions || '', 'mb-practice': b?.practiceDate || '', 'mb-intv-date': b?.interviewDate || '', 'mb-note': b?.note || '' });
+      $('mb-docs').checked = !!b?.docDelivered;
+      state.mbLeadId = b?.leadSupId || ''; state.mbFieldIds = [...(b?.fieldSupIds || [])]; state.mbQAs = (b?.interviewQAs || []).map(x => ({ q: x.q || '', a: x.a || '' }));
+      renderBidFormSlots(); renderBidFormQAs(); toggleBidForm(); openModal('modal-bid');
+    }
+    function saveBid(e) {
+      e.preventDefault(); const id = val('mb-id'), bt = document.querySelector('input[name="mbType"]:checked')?.value || 'proposal', isP = bt === 'proposal';
+      const validLead = getSup(state.mbLeadId) ? state.mbLeadId : '';
+      const validFields = state.mbFieldIds.filter(x => !!getSup(x));
+      const obj = {
+        bidType: bt, result: val('mb-res'), region: tval('mb-region'), client: tval('mb-client'), bldgType: tval('mb-bldg'), name: tval('mb-name'), amount: Number(val('mb-amount') || 0), period: tval('mb-period'),
+        submitDate: isP ? val('mb-submit') : '', interviewMethod: isP ? (document.querySelector('input[name="mbPropIntv"]:checked')?.value || '서면') : (document.querySelector('input[name="mbNoPropIntv"]:checked')?.value || '면접 미실시'),
+        qaDeadline: isP ? val('mb-qa-due') : '', qaReplyDate: isP ? val('mb-qa-reply') : '', officialName: isP ? tval('mb-off-name') : '', officialPhone: isP ? tval('mb-off-phone') : '', qaContent: isP ? tval('mb-qa-content') : '', restrictions: isP ? tval('mb-restrict') : '',
+        practiceDate: tval('mb-practice'), interviewDate: val('mb-intv-date'), docDelivered: $('mb-docs').checked, leadSupId: validLead, fieldSupIds: validFields,
+        interviewQAs: state.mbQAs.map(x => ({ q: String(x.q || ''), a: String(x.a || '') })), note: tval('mb-note')
+      };
+      if (id) { const b = state.data.bids.find(x => x.id === id); if (b) Object.assign(b, obj); }
+      else state.data.bids.unshift({ id: 'b_' + Date.now(), ...obj });
+      saveData(); closeModal('modal-bid'); updateBidFilters(); switchBidTab(bt); syncOpenDrawer(); showToast('입찰 건이 저장되었습니다.');
+    }
+    function deleteBid(id) {
+      openConfirm('입찰 건 삭제', '선택한 입찰 건을 삭제하시겠습니까? (삭제 직전 자동 백업됩니다.)', () => {
+        SnapshotStore.createLive('입찰 건 삭제 직전', state.data);
+        state.data.bids = state.data.bids.filter(b => b.id !== id);
+        saveData(); updateBidFilters(); switchBidTab(state.bidTab); syncOpenDrawer(); showToast('입찰 건이 삭제되었습니다.');
+      });
+    }
+
+    // =========================================================================
+    // 6. SUPERVISOR DB & DEPLOYMENT STATUS
+    // =========================================================================
+    const updateSupStats = () => { $('sup-header-stats').textContent = `감리인 ${state.data.supervisors.length}명 · 배치현장 ${state.data.deploymentSites.length}곳 · 철수/예정 ${state.data.withdrawals.length}건`; };
+    function switchSupSubTab(tab) {
+      state.supSubTab = tab; updateSupStats();
+      ['list', 'deploy'].forEach(t => $(`sup-panel-${t}`).classList.toggle('hidden', t !== tab));
+      setTabClasses(['sup-tab-list', 'sup-tab-deploy'], `sup-tab-${tab}`, 'pb-2.5 text-xs font-bold border-b-2 border-indigo-600 text-indigo-700', 'pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800');
+      if (tab === 'list') renderSupList(); else switchDeployMode(state.deployMode);
+    }
+    function renderSupList() {
+      const q = tval('sup-search').toLowerCase(), rf = val('sup-role-filter');
+      let list = state.data.supervisors.filter(s => (rf === 'ALL' || s.role === rf) && (!q || (String(s.name || '') + ' ' + String(s.field || '') + ' ' + String(s.site || '') + ' ' + String(s.phone || '') + ' ' + String(s.email || '')).toLowerCase().includes(q)));
+      $('sup-list-tbody').innerHTML = list.length ? list.map(s => {
+        const rc = s.role === '책임감리' ? 'bg-slate-900 text-white' : (s.role === '비상주 감리' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200');
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 whitespace-nowrap"><button type="button" onclick="openDrawer(${jsArg(s.id)})" class="font-bold text-indigo-700 hover:underline">${esc(s.name)}</button></td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[11px] font-semibold ${rc}">${esc(s.role)}</span></td><td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${esc(s.rank || '-')}</td><td class="py-2.5 px-3 font-medium whitespace-nowrap">${esc(s.field)}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${esc(s.status || '-')}</span></td><td class="py-2.5 px-3 text-slate-600">${esc(s.site || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap">${s.phone ? `<button type="button" onclick="copyText(${jsArg(s.phone)},'전화번호')" class="hover:text-indigo-700 font-medium">${esc(s.phone)}</button>` : '-'}</td><td class="py-2.5 px-3 whitespace-nowrap">${s.email ? `<button type="button" onclick="copyText(${jsArg(s.email)},'이메일')" class="text-slate-600 hover:text-indigo-700">${esc(s.email)}</button>` : '-'}</td><td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1"><button type="button" onclick="openSupModal(${jsArg(s.id)})" class="text-slate-500 hover:text-indigo-600 font-medium">수정</button><button type="button" onclick="deleteSup(${jsArg(s.id)})" class="text-slate-400 hover:text-rose-600 font-medium">삭제</button></td></tr>`;
+      }).join('') : '<tr><td colspan="9" class="py-10 text-center text-slate-400">조회된 감리인이 없습니다.</td></tr>';
+    }
+    function openSupModal(id = '') {
+      const s = id ? getSup(id) : null; $('ms-title').textContent = s ? '감리인 정보 수정' : '감리인 등록';
+      setFields({ 'ms-id': s?.id || '', 'ms-name': s?.name || '', 'ms-role': s?.role || '분야별 감리', 'ms-rank': s?.rank || '', 'ms-field': s?.field || '', 'ms-status': s?.status || '현장상주', 'ms-phone': s?.phone || '', 'ms-email': s?.email || '', 'ms-site': s?.site || '' });
+      openModal('modal-sup');
+    }
+    function saveSup(e) {
+      e.preventDefault(); const id = val('ms-id'), nm = tval('ms-name');
+      const obj = { name: nm, role: val('ms-role'), rank: tval('ms-rank'), field: tval('ms-field'), status: val('ms-status'), phone: tval('ms-phone'), email: tval('ms-email'), site: tval('ms-site') };
+      if (id) { const s = getSup(id); if (s) { const old = s.name; Object.assign(s, obj); if (old && old !== nm) state.data.withdrawals.forEach(w => { if (w.name === old) w.name = nm; }); } }
+      else state.data.supervisors.unshift({ id: 's_' + Date.now(), ...obj });
+      saveData(); closeModal('modal-sup'); updateSupStats(); renderSupList();
+      if (state.supSubTab === 'deploy') { renderDeployKPIs(); state.deployMode === 'sites' ? renderDeploySites() : renderDeployWithdraw(); }
+      syncOpenDrawer(); showToast('감리인 정보가 저장되었습니다.');
+    }
+    function deleteSup(id) {
+      const s = getSup(id); if (!s) return;
+      openConfirm('감리인 삭제', `[${s.name}] 감리인을 DB에서 삭제하시겠습니까?\n(삭제 직전 자동 백업되며, 과업·배치현장·입찰 배정 참조는 자동 정리됩니다.)`, () => {
+        SnapshotStore.createLive(`감리인 삭제 직전 (${s.name})`, state.data);
+        state.data.supervisors = state.data.supervisors.filter(x => x.id !== id);
+        state.data.projects.forEach(p => ['lead', 'field', 'nonResident'].forEach(k => { p.supervisors[k] = (p.supervisors[k] || []).filter(x => x !== id); }));
+        state.data.deploymentSites.forEach(d => { d.residents = (d.residents || []).filter(r => r.supId !== id); d.nonResidents = (d.nonResidents || []).filter(nr => nr.supId !== id); });
+        state.data.bids.forEach(b => { if (b.leadSupId === id) b.leadSupId = ''; b.fieldSupIds = (b.fieldSupIds || []).filter(x => x !== id); });
+        saveData(); updateSupStats(); renderSupList(); renderDeployKPIs(); state.deployMode === 'sites' ? renderDeploySites() : renderDeployWithdraw(); syncOpenDrawer();
+        showToast(`[${s.name}] 자동 백업 후 삭제 및 참조 정리 완료`);
+      });
+    }
+
+    function renderDeployKPIs() {
+      const sites = state.data.deploymentSites;
+      const res = sites.reduce((a, d) => a + (d.residents || []).filter(r => getSup(r.supId)).length, 0);
+      const nonRes = sites.reduce((a, d) => a + (d.nonResidents || []).filter(nr => getSup(nr.supId)).length, 0);
+      const cards = [['배치 관리 현장', `${sites.length}개소`, ''], ['유효 상주 배치인원', `${res}명`, 'text-indigo-700'], ['유효 비상주 배치건수', `${nonRes}건`, 'text-emerald-700'], ['철수·배치예정', `${state.data.withdrawals.length}건`, 'text-amber-700']];
+      $('deploy-kpi-strip').innerHTML = cards.map(([l, v, c]) => `<div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm"><div class="text-[11px] text-slate-500">${l}</div><div class="text-lg font-bold mt-0.5 ${c}">${v}</div></div>`).join('');
+    }
+    function switchDeployMode(mode) {
+      state.deployMode = mode; const isS = mode === 'sites';
+      setTabClasses(['deploy-btn-sites', 'deploy-btn-withdraw'], isS ? 'deploy-btn-sites' : 'deploy-btn-withdraw', 'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-sm', 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900');
+      $('deploy-sites-bar').classList.toggle('hidden', !isS); $('deploy-sites-wrap').classList.toggle('hidden', !isS);
+      $('deploy-wd-bar').classList.toggle('hidden', isS); $('deploy-wd-wrap').classList.toggle('hidden', isS);
+      renderDeployKPIs(); isS ? renderDeploySites() : renderDeployWithdraw();
+    }
+    function renderDeploySites() {
+      const q = tval('ds-search').toLowerCase(), cat = val('ds-cat'), st = val('ds-status');
+      const list = state.data.deploymentSites.filter(d => (cat === 'ALL' || d.category === cat) && (st === 'ALL' || d.status === st) && (!q || (String(d.siteName || '') + ' ' + String(d.region || '') + ' ' + [...(d.residents || []), ...(d.nonResidents || [])].map(x => getSup(x.supId)?.name || '').join(' ')).toLowerCase().includes(q)));
+      $('deploy-sites-tbody').innerHTML = list.length ? list.map(d => `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 font-semibold text-[11px]">${esc(d.category)}</span></td><td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${esc(d.region)}</td><td class="py-2.5 px-3"><div class="font-bold text-slate-800">${esc(d.siteName)}</div><div class="text-[11px] text-slate-400">${esc(d.startDate || '-')} ~ ${esc(d.endDate || '-')}</div></td><td class="py-2.5 px-3 text-center whitespace-nowrap">${deployStatusBadge(d.status)}</td><td class="py-2.5 px-3"><div class="flex flex-wrap gap-1">${(d.residents || []).map(r => { const s = getSup(r.supId); return s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="px-2 py-0.5 rounded text-[11px] font-semibold border ${r.isLeader ? 'bg-slate-900 text-white border-slate-900' : 'bg-indigo-50 text-indigo-800 border-indigo-200'}">${r.isLeader ? '★ ' : ''}${esc(s.name)} <span class="font-normal opacity-75">(${esc(s.field)})</span></button>` : ''; }).join('') || '-'}</div></td><td class="py-2.5 px-3"><div class="flex flex-wrap gap-1">${(d.nonResidents || []).map(nr => { const s = getSup(nr.supId); return s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold hover:bg-emerald-100">${esc(s.name)} <span class="font-normal opacity-75">(${esc(s.field)})</span></button>` : ''; }).join('') || '-'}</div></td><td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1"><button type="button" onclick="openDeploySiteModal(${jsArg(d.id)})" class="text-slate-500 hover:text-indigo-600 font-medium">수정</button><button type="button" onclick="deleteDeploySite(${jsArg(d.id)})" class="text-slate-400 hover:text-rose-600 font-medium">삭제</button></td></tr>`).join('') : '<tr><td colspan="7" class="py-10 text-center text-slate-400">조회된 배치 현장이 없습니다.</td></tr>';
+    }
+    function openDeploySiteModal(id = '') {
+      const d = id ? state.data.deploymentSites.find(x => x.id === id) : null; $('mds-title').textContent = d ? '현장 배치 수정' : '현장 배치 등록';
+      setFields({ 'mds-id': d?.id || '', 'mds-cat': d?.category || '건축', 'mds-region': d?.region || '', 'mds-status': d?.status || '정상근무', 'mds-name': d?.siteName || '', 'mds-start': d?.startDate || '', 'mds-end': d?.endDate || '' });
+      state.mdsRes = (d?.residents || []).map(x => ({ ...x })); state.mdsNonRes = (d?.nonResidents || []).map(x => ({ ...x }));
+      renderDeploySiteFormSups(); openModal('modal-dsite');
+    }
+    function renderDeploySiteFormSups() {
+      $('mds-res-list').innerHTML = state.mdsRes.length ? state.mdsRes.map((r, i) => { const s = getSup(r.supId); return s ? `<div class="flex items-center justify-between px-2 py-1 bg-white rounded border border-slate-200"><label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${r.isLeader ? 'checked' : ''} onchange="state.mdsRes[${i}].isLeader=this.checked;renderDeploySiteFormSups()" /><span class="font-semibold">${esc(s.name)}</span> (${esc(s.field)}) <span class="text-[10px] font-bold text-amber-600">${r.isLeader ? '★ 책임' : ''}</span></label><button type="button" onclick="state.mdsRes.splice(${i},1);renderDeploySiteFormSups()" class="text-rose-500 font-bold">×</button></div>` : ''; }).join('') : '<div class="text-slate-400 text-[11px]">배정된 상주 인원 없음</div>';
+      $('mds-nonres-list').innerHTML = state.mdsNonRes.length ? state.mdsNonRes.map((nr, i) => { const s = getSup(nr.supId); return s ? `<div class="flex items-center justify-between px-2 py-1 bg-white rounded border border-emerald-200"><span><strong>${esc(s.name)}</strong> (${esc(s.field)})</span><button type="button" onclick="state.mdsNonRes.splice(${i},1);renderDeploySiteFormSups()" class="text-rose-500 font-bold">×</button></div>` : ''; }).join('') : '<div class="text-slate-400 text-[11px]">배정된 비상주 인원 없음</div>';
+    }
+    function saveDeploySite(e) {
+      e.preventDefault();
+      const startDate = val('mds-start'), endDate = val('mds-end');
+      if (startDate && endDate && startDate > endDate) return showToast('준공예정일은 착수일보다 빠를 수 없습니다.');
+      const id = val('mds-id');
+      const obj = {
+        category: val('mds-cat'), region: tval('mds-region'), status: val('mds-status'), siteName: tval('mds-name'), startDate, endDate,
+        residents: state.mdsRes.filter(x => !!getSup(x.supId)).map(x => ({ ...x })),
+        nonResidents: state.mdsNonRes.filter(x => !!getSup(x.supId)).map(x => ({ ...x }))
+      };
+      if (id) { const d = state.data.deploymentSites.find(x => x.id === id); if (d) Object.assign(d, obj); }
+      else state.data.deploymentSites.unshift({ id: 'ds_' + Date.now(), ...obj });
+      saveData(); closeModal('modal-dsite'); updateSupStats(); renderDeployKPIs(); renderDeploySites(); syncOpenDrawer(); showToast('현장 배치 정보가 저장되었습니다.');
+    }
+    function deleteDeploySite(id) {
+      openConfirm('현장 배치 삭제', '선택한 현장 배치 기록을 삭제하시겠습니까?', () => {
+        SnapshotStore.createLive('현장 배치 삭제 직전', state.data);
+        state.data.deploymentSites = state.data.deploymentSites.filter(d => d.id !== id);
+        saveData(); updateSupStats(); renderDeployKPIs(); renderDeploySites(); syncOpenDrawer(); showToast('현장 배치 기록이 삭제되었습니다.');
+      });
+    }
+
+    function renderDeployWithdraw() {
+      const q = tval('wd-search').toLowerCase(), f = val('wd-field');
+      const list = state.data.withdrawals.filter(w => (f === 'ALL' || w.field === f) && (!q || (String(w.name || '') + ' ' + String(w.fromSite || '') + ' ' + String(w.toSite || '') + ' ' + String(w.note || '')).toLowerCase().includes(q)));
+      $('deploy-wd-tbody').innerHTML = list.length ? list.map(w => {
+        const s = getSupByName(w.name), hi = String(w.toSite || '').includes('PQ') || String(w.toSite || '').includes('낙찰');
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[11px]">${esc(w.field)}</span></td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${w.roleType === '책임' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-700'}">${esc(w.roleType)}</span></td><td class="py-2.5 px-3 whitespace-nowrap">${s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="font-bold text-indigo-700 hover:underline">${esc(w.name)}</button>` : `<span class="font-bold">${esc(w.name)}</span>`}</td><td class="py-2.5 px-3 text-slate-600">${esc(w.qual || '-')}</td><td class="py-2.5 px-3 text-slate-500">${esc(w.residence || '-')}</td><td class="py-2.5 px-3 text-slate-700">${esc(w.fromSite || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold text-[11px]">${esc(w.withdrawType)}</span></td><td class="py-2.5 px-3 whitespace-nowrap text-slate-600">${esc(w.withdrawDate || '-')}</td><td class="py-2.5 px-3 font-semibold ${hi ? 'text-indigo-700 bg-indigo-50/50' : 'text-slate-700'}">${esc(w.toSite || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap text-slate-600">${esc(w.deployPeriod || '-')}</td><td class="py-2.5 px-3 text-[11px] text-slate-600">${esc(w.note || '-')}</td><td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1"><button type="button" onclick="openWithdrawModal(${jsArg(w.id)})" class="text-slate-500 hover:text-indigo-600 font-medium">수정</button><button type="button" onclick="deleteWithdraw(${jsArg(w.id)})" class="text-slate-400 hover:text-rose-600 font-medium">삭제</button></td></tr>`;
+      }).join('') : '<tr><td colspan="12" class="py-10 text-center text-slate-400">해당 내역이 없습니다.</td></tr>';
+    }
+    function openWithdrawModal(id = '') {
+      const w = id ? state.data.withdrawals.find(x => x.id === id) : null;
+      $('sup-name-datalist').innerHTML = state.data.supervisors.map(s => `<option value="${esc(s.name)}">${esc(s.role)} / ${esc(s.field)}</option>`).join('');
+      $('mwd-title').textContent = w ? '철수/배치예정 수정' : '철수/배치예정 등록';
+      setFields({ 'mwd-id': w?.id || '', 'mwd-field': w?.field || '건축', 'mwd-roletype': w?.roleType || '책임', 'mwd-name': w?.name || '', 'mwd-qual': w?.qual || '', 'mwd-res': w?.residence || '', 'mwd-from': w?.fromSite || '', 'mwd-type': w?.withdrawType || '종료예정', 'mwd-date': w?.withdrawDate || '', 'mwd-to': w?.toSite || '', 'mwd-period': w?.deployPeriod || '', 'mwd-note': w?.note || '' });
+      openModal('modal-wd');
+    }
+    function saveWithdraw(e) {
+      e.preventDefault(); const id = val('mwd-id');
+      const obj = { field: val('mwd-field'), roleType: val('mwd-roletype'), name: tval('mwd-name'), qual: tval('mwd-qual'), residence: tval('mwd-res'), fromSite: tval('mwd-from'), withdrawType: val('mwd-type'), withdrawDate: tval('mwd-date'), toSite: tval('mwd-to'), deployPeriod: tval('mwd-period'), note: tval('mwd-note') };
+      if (id) { const w = state.data.withdrawals.find(x => x.id === id); if (w) Object.assign(w, obj); }
+      else state.data.withdrawals.unshift({ id: 'w_' + Date.now(), ...obj });
+      saveData(); closeModal('modal-wd'); updateSupStats(); renderDeployKPIs(); renderDeployWithdraw(); syncOpenDrawer(); showToast('철수/배치예정 내역이 저장되었습니다.');
+    }
+    function deleteWithdraw(id) {
+      openConfirm('내역 삭제', '선택한 철수/배치예정 내역을 삭제하시겠습니까?', () => {
+        SnapshotStore.createLive('철수/배치예정 삭제 직전', state.data);
+        state.data.withdrawals = state.data.withdrawals.filter(w => w.id !== id);
+        saveData(); updateSupStats(); renderDeployKPIs(); renderDeployWithdraw(); syncOpenDrawer(); showToast('내역이 삭제되었습니다.');
+      });
+    }
+
+    // =========================================================================
+    // 7. PICKER MODAL & RIGHT SUPERVISOR DETAIL DRAWER
+    // =========================================================================
+    function openSupPicker(target) { state.pickerTarget = target; $('pk-search').value = ''; renderSupPicker(); openModal('modal-picker'); }
+    function renderSupPicker() {
+      const q = tval('pk-search').toLowerCase();
+      const list = state.data.supervisors.filter(s => !q || (String(s.name || '') + ' ' + String(s.field || '') + ' ' + String(s.site || '')).toLowerCase().includes(q));
+      $('pk-list').innerHTML = list.length ? list.map(s => `<div onclick="pickSup(${jsArg(s.id)})" class="px-4 py-2.5 hover:bg-indigo-50 cursor-pointer flex items-center justify-between"><div><span class="font-bold text-slate-800">${esc(s.name)}</span> <span class="text-[11px] text-slate-500">(${esc(s.role)} / ${esc(s.field)})</span><div class="text-[10px] text-slate-400">${esc(s.phone)} · ${esc(s.site || '-')}</div></div><span class="px-2 py-0.5 text-[10px] font-semibold bg-indigo-100 text-indigo-700 rounded">선택</span></div>`).join('') : '<div class="py-8 text-center text-slate-400">검색된 감리인이 없습니다.</div>';
+    }
+    function pickSup(id) {
+      if (state.pickerTarget === 'bid_lead') { state.mbLeadId = id; renderBidFormSlots(); }
+      else if (state.pickerTarget === 'bid_field') { if (!state.mbFieldIds.includes(id)) state.mbFieldIds.push(id); renderBidFormSlots(); }
+      else if (state.pickerTarget === 'ds_res') { if (!state.mdsRes.some(x => x.supId === id)) state.mdsRes.push({ supId: id, isLeader: !state.mdsRes.length }); renderDeploySiteFormSups(); }
+      else if (state.pickerTarget === 'ds_nonres') { if (!state.mdsNonRes.some(x => x.supId === id)) state.mdsNonRes.push({ supId: id }); renderDeploySiteFormSups(); }
+      closeModal('modal-picker');
+    }
+
+    function openDrawer(supId) {
+      const s = getSup(supId); if (!s) return;
+      state.drawerSupId = supId; state.drawerTab = 'work'; state.drawerWorkFilter = 'ALL';
+      $('drawer-header').innerHTML = `<div class="flex items-start justify-between gap-3"><div><div class="flex flex-wrap items-center gap-1.5"><h3 class="text-base font-bold text-slate-900">${esc(s.name)}</h3><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-slate-900 text-white">${esc(s.role)}</span><span class="px-2 py-0.5 text-[11px] font-medium rounded bg-slate-200 text-slate-700">${esc(s.field)} · ${esc(s.rank || '')}</span></div><div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">${s.phone ? `<button type="button" onclick="copyText(${jsArg(s.phone)},'전화번호')" class="hover:text-indigo-600 font-medium">📞 ${esc(s.phone)}</button>` : ''}${s.email ? `<button type="button" onclick="copyText(${jsArg(s.email)},'이메일')" class="hover:text-indigo-600 font-medium">✉️ ${esc(s.email)}</button>` : ''}</div><div class="mt-1.5 text-[11px] text-slate-500"><strong>상태/현장:</strong> ${esc(s.status || '-')} · ${esc(s.site || '-')}</div></div><button type="button" onclick="closeDrawer()" class="px-2 py-1 text-slate-400 hover:text-slate-700 font-bold">✕</button></div>`;
+      $('drawer-backdrop').classList.remove('hidden'); $('sup-drawer').classList.remove('translate-x-full');
+      switchDrawerTab('work');
+    }
+    function closeDrawer() { $('sup-drawer').classList.add('translate-x-full'); $('drawer-backdrop').classList.add('hidden'); state.drawerSupId = null; }
+    function syncOpenDrawer() {
+      const dr = $('sup-drawer'); if (!dr || dr.classList.contains('translate-x-full') || !state.drawerSupId) return;
+      const t = state.drawerTab, f = state.drawerWorkFilter;
+      if (!getSup(state.drawerSupId)) { closeDrawer(); showToast('조회 중이던 감리인이 삭제되어 상세 패널을 닫았습니다.'); return; }
+      openDrawer(state.drawerSupId); state.drawerWorkFilter = f; switchDrawerTab(t);
+    }
+    function switchDrawerTab(tab) {
+      state.drawerTab = tab;
+      setTabClasses(['dtab-work', 'dtab-bid', 'dtab-deploy'], `dtab-${tab}`, 'pb-2.5 text-xs font-bold border-b-2 border-indigo-600 text-indigo-700', 'pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800');
+      renderDrawerBody();
+    }
+    function renderDrawerBody() {
+      const s = getSup(state.drawerSupId); if (!s) return;
+      const subbar = $('drawer-subbar'), body = $('drawer-body');
+      if (state.drawerTab === 'work') {
+        const leadPids = state.data.projects.filter(p => (p.supervisors?.lead || []).includes(s.id)).map(p => p.id);
+        const isLeader = s.role === '책임감리' || leadPids.length > 0, items = [];
+        const pushIt = (kind, cat, t) => {
+          const isSelf = t.supervisorId === s.id, isSub = !isSelf && isLeader && t.projectId && leadPids.includes(t.projectId);
+          if (!isSelf && !isSub) return;
+          const p = state.data.projects.find(x => x.id === t.projectId), o = getSup(t.supervisorId);
+          items.push({ kind, cat, proj: p ? p.name : '공통', date: t.reqDate, title: t.title, status: t.status, isSub, orig: o ? `${o.name}(${o.field})` : '미지정' });
+        };
+        state.data.mainTasks.forEach(t => pushIt('메인', getFolderName(t.folderKey), t));
+        state.data.subTasks.forEach(t => pushIt('서브', getSubCatName(t.catId), t));
+        const filtered = (state.drawerWorkFilter === 'SELF' ? items.filter(x => !x.isSub) : (state.drawerWorkFilter === 'SUB' ? items.filter(x => x.isSub) : items)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        subbar.innerHTML = isLeader
+          ? `<span class="text-[11px] font-bold text-amber-800">★ 책임감리 통합 조회 (${filtered.length}건)</span><div class="flex gap-1">${[['ALL', '전체 보기', 'bg-indigo-600'], ['SELF', '본인 업무만', 'bg-indigo-600'], ['SUB', '하위감리 업무만', 'bg-amber-500']].map(([k, l, c]) => `<button type="button" onclick="state.drawerWorkFilter='${k}';renderDrawerBody()" class="px-2 py-0.5 text-[11px] rounded ${state.drawerWorkFilter === k ? c + ' text-white font-bold' : 'bg-white border text-slate-600'}">${l}</button>`).join('')}</div>`
+          : `<span class="text-[11px] font-semibold text-slate-600">처리 업무 현황 (${filtered.length}건)</span>`;
+        body.innerHTML = filtered.length ? filtered.map(it => `<div class="p-3.5 rounded-xl border ${it.isSub ? 'bg-amber-50 border-amber-200 border-l-4 border-l-amber-400' : 'bg-white border-slate-200'} shadow-sm space-y-1.5"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 text-[10px] font-bold rounded ${it.kind === '메인' ? 'bg-indigo-100 text-indigo-700' : 'bg-sky-100 text-sky-700'}">${esc(it.kind)} · ${esc(it.cat)}</span><span class="text-[11px] text-slate-500">${esc(it.date || '-')}</span></div>${statusBadge(it.status)}</div><div class="text-xs font-bold text-slate-900">${esc(it.title)}</div><div class="flex items-center justify-between gap-2 text-[11px] text-slate-500"><span class="truncate max-w-[260px]">${esc(it.proj)}</span>${it.isSub ? `<span class="px-2 py-0.5 rounded bg-amber-200/80 text-amber-900 font-bold text-[10px] shrink-0">[하위감리 처리 - ${esc(it.orig)}]</span>` : ''}</div></div>`).join('') : '<div class="py-10 text-center text-xs text-slate-400">조회된 처리 업무가 없습니다.</div>';
+      } else if (state.drawerTab === 'bid') {
+        const myBids = state.data.bids.filter(b => b.leadSupId === s.id || (b.fieldSupIds || []).includes(s.id));
+        subbar.innerHTML = `<span class="text-[11px] font-semibold text-slate-600">입찰 면접 참여 이력 (${myBids.length}건)</span>`;
+        body.innerHTML = myBids.length ? myBids.map(b => `<div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1.5"><div class="flex items-center justify-between"><span class="px-2 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-800">${b.leadSupId === s.id ? '책임감리' : '분야별 감리'} · ${esc(b.interviewMethod)}</span><span class="px-2 py-0.5 text-[10px] font-bold rounded border ${resStyle(b.result)}">${esc(b.result)}</span></div><div class="text-xs font-bold text-slate-900">${esc(b.name)}</div><div class="text-[11px] text-slate-600">발주청: ${esc(b.client)} · 연습일: ${esc(b.practiceDate || '-')} · 면접일: ${esc(b.interviewDate || '-')}</div><div class="text-[11px] text-indigo-700 font-semibold">등록된 면접 Q&A: ${(b.interviewQAs || []).length}건</div></div>`).join('') : '<div class="py-10 text-center text-xs text-slate-400">참여한 입찰 면접 이력이 없습니다.</div>';
+      } else {
+        const mySites = state.data.deploymentSites.filter(d => (d.residents || []).some(r => r.supId === s.id) || (d.nonResidents || []).some(nr => nr.supId === s.id));
+        const myWds = state.data.withdrawals.filter(w => w.name === s.name);
+        subbar.innerHTML = `<span class="text-[11px] font-semibold text-slate-600">현재 배치 ${mySites.length}곳 · 철수/예정 ${myWds.length}건</span>`;
+        body.innerHTML = `<div class="space-y-2"><h4 class="text-xs font-bold text-slate-700">현재 배치 현장</h4>${mySites.length ? mySites.map(d => { const isRes = (d.residents || []).some(r => r.supId === s.id); return `<div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1"><div class="flex justify-between"><span class="text-[10px] font-bold px-2 py-0.5 rounded ${isRes ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'}">${isRes ? '상주 배치' : '비상주 배치'}</span>${deployStatusBadge(d.status)}</div><div class="text-xs font-bold text-slate-900">${esc(d.siteName)}</div><div class="text-[11px] text-slate-500">${esc(d.region)} · ${esc(d.startDate || '-')} ~ ${esc(d.endDate || '-')}</div></div>`; }).join('') : '<div class="p-3 bg-white rounded-lg border text-xs text-slate-400">배치된 현장이 없습니다.</div>'}</div><div class="space-y-2 pt-2"><h4 class="text-xs font-bold text-slate-700">철수 및 배치예정 일정</h4>${myWds.length ? myWds.map(w => `<div class="p-3 bg-amber-50/70 rounded-xl border border-amber-200 space-y-1 text-xs"><div class="flex justify-between"><span class="font-bold text-amber-900">${esc(w.withdrawType)} (${esc(w.withdrawDate || '-')})</span><span class="text-[11px] text-slate-600">${esc(w.deployPeriod || '')}</span></div><div><strong>철수현장:</strong> ${esc(w.fromSite || '-')}</div><div class="text-indigo-700 font-semibold"><strong>투입예정:</strong> ${esc(w.toSite || '-')}</div>${w.note ? `<div class="text-[11px] text-slate-600">비고: ${esc(w.note)}</div>` : ''}</div>`).join('') : '<div class="p-3 bg-white rounded-lg border text-xs text-slate-400">등록된 철수/배치예정 내역이 없습니다.</div>'}</div>`;
+      }
+    }
+
+    // =========================================================================
+    // 8. MULTI-TAB REALTIME SYNC, ESCAPE KEY & BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('beforeunload', () => flushPendingSave());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPendingSave(); });
+
+    window.addEventListener('storage', e => {
+      if (e.key === STORAGE_KEY) {
+        clearTimeout(state.syncTimer);
+        state.syncTimer = setTimeout(() => {
+          if (state.saveTimer) { clearTimeout(state.saveTimer); state.saveTimer = null; }
+          loadData(false);
+          switchTopTab(state.topTab);
+          syncOpenDrawer();
+          const now = Date.now();
+          if (now - state.lastSyncToastAt > 2000) {
+            state.lastSyncToastAt = now;
+            showToast('다른 탭의 변경사항이 실시간 동기화되었습니다.');
+          }
+        }, 120);
+      } else if (e.key === SNAPSHOT_KEY) {
+        updateUndoBadge();
+        if (!$('modal-undo')?.classList.contains('hidden')) renderUndoList();
+      }
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      for (const id of ['modal-confirm', 'modal-undo', 'modal-picker', 'modal-wd', 'modal-dsite', 'modal-sup', 'modal-bid', 'modal-stask', 'modal-subcat', 'modal-mtask', 'modal-assign', 'modal-minor', 'modal-year', 'modal-project']) {
+        const el = $(id);
+        if (el && !el.classList.contains('hidden')) { id === 'modal-confirm' ? cancelConfirm() : closeModal(id); return; }
+      }
+      if (state.drawerSupId) closeDrawer();
+    });
+
+    window.onload = () => {
+      try { loadData(); switchTopTab('main'); }
+      catch (err) { console.error('Init error:', err); showToast('초기화 중 오류가 발생했습니다.'); }
+    };
+  </script>
+</body>
+</html>

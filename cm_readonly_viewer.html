@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>3. 조회 전용 (공유용) v4.4.1 | 감리지원 업무관리 시스템</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body { font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- ==================== JSON DRAG & DROP OVERLAY ==================== -->
+  <div id="json-drop-overlay" class="hidden fixed inset-0 bg-emerald-950/75 backdrop-blur-sm z-[90] flex items-center justify-center p-6 pointer-events-none">
+    <div class="bg-white rounded-2xl border-2 border-dashed border-emerald-500 px-10 py-8 text-center shadow-2xl space-y-2 max-w-md">
+      <div class="text-3xl">📂</div>
+      <div class="text-base font-bold text-slate-900">공유 JSON 파일을 여기에 놓으세요</div>
+      <div class="text-xs text-slate-500">읽기 전용으로 안전하게 열람하며 기존 저장소에는 영향을 주지 않습니다.</div>
+    </div>
+  </div>
+
+  <!-- ==================== READ-ONLY TOP HEADER ==================== -->
+  <header class="h-14 bg-slate-900 text-white flex items-center justify-between px-4 lg:px-6 shrink-0 shadow-md z-30 gap-2">
+    <div class="flex items-center gap-3 lg:gap-5 min-w-0">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-xs text-slate-950 shadow-inner">VIEW</div>
+        <div class="hidden sm:flex items-center gap-2">
+          <h1 class="text-sm font-bold tracking-tight">감리지원 업무현황</h1>
+          <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 rounded-full">3. 조회 전용 v4.4.1</span>
+        </div>
+      </div>
+      <nav class="flex items-center bg-slate-800/90 p-1 rounded-lg border border-slate-700/70 overflow-x-auto">
+        <button type="button" id="tab-main" onclick="switchTopTab('main')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap bg-emerald-600 text-white shadow-sm">메인업무</button>
+        <button type="button" id="tab-sub" onclick="switchTopTab('sub')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap text-slate-300 hover:text-white">서브업무</button>
+        <button type="button" id="tab-bid" onclick="switchTopTab('bid')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap text-slate-300 hover:text-white">입찰업무</button>
+        <button type="button" id="tab-sup" onclick="switchTopTab('sup')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap text-slate-300 hover:text-white">감리인 DB</button>
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <span id="source-badge" class="hidden md:inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-emerald-300 border border-slate-700 whitespace-nowrap">● 확인중</span>
+      <span id="sync-meta-badge" class="hidden xl:inline-flex px-2 py-1 rounded-lg text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">v4.2 · 대기중</span>
+      <button type="button" onclick="ViewerExcelExport.exportReport()" class="px-3 py-1.5 text-xs font-semibold text-emerald-100 bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 rounded-lg shadow-sm whitespace-nowrap transition-colors" title="현재 조회 데이터를 보고용 엑셀(.xlsx)로 다운로드 (0-Write)">
+        📥 엑셀 보고서
+      </button>
+      <label class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg cursor-pointer shadow-sm whitespace-nowrap transition-colors" title="입력 전용 페이지에서 내보낸 공유 JSON 파일 열기 (화면 드래그&드롭도 지원)">
+        📂 공유 JSON 열기
+        <input type="file" accept=".json,application/json" class="hidden" onchange="loadSharedJSON(event)" />
+      </label>
+    </div>
+  </header>
+
+  <!-- Read-Only Notice Strip -->
+  <div id="notice-strip" class="bg-emerald-50 border-b border-emerald-200 px-4 lg:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-900 shrink-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <span id="notice-pill" class="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px] shrink-0">🔒 읽기 전용</span>
+      <span id="source-desc" class="truncate">조회·검색·필터·감리인 상세현황 및 연락처 복사만 가능합니다. (모든 등록·수정·삭제 원천 차단 · JSON 드래그&드롭 열기 지원)</span>
+    </div>
+    <div class="flex items-center gap-2.5 shrink-0">
+      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-semibold text-emerald-900" title="엑셀 보고서 다운로드 시 전화번호·이메일을 자동 비식별화합니다.">
+        <input type="checkbox" id="viewer-opt-mask-pii" checked class="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500/30" />
+        <span>🔒 엑셀 PII 마스킹</span>
+      </label>
+      <button type="button" id="btn-reload-remote" onclick="reloadRemoteJSON()" class="hidden px-2.5 py-0.5 bg-white border border-emerald-300 rounded font-semibold hover:bg-emerald-100">🔄 원격 새로고침</button>
+      <button type="button" id="btn-back-live" onclick="resetToLiveSync()" class="hidden px-2.5 py-0.5 bg-white border border-emerald-300 rounded font-semibold hover:bg-emerald-100">로컬 연동으로 복귀</button>
+    </div>
+  </div>
+
+  <!-- ==================== 1. MAIN WORK VIEW (READ-ONLY) ==================== -->
+  <div id="view-main" class="flex-1 flex overflow-hidden">
+    <aside class="w-72 lg:w-80 bg-white border-r border-slate-200 flex flex-col shrink-0">
+      <div class="p-3 border-b border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800">공사관리 목록 (조회)</span>
+          <span id="stat-proj-cnt" class="text-[11px] font-semibold text-slate-500">0건</span>
+        </div>
+        <input type="text" id="main-proj-search" oninput="renderMainSidebar()" placeholder="과업명, 발주처, 연도 검색..." class="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+      </div>
+      <div id="main-sidebar-tree" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-hidden bg-slate-50/70">
+      <div id="main-proj-summary" class="p-4 pb-2 shrink-0"></div>
+      <div class="flex-1 flex flex-col overflow-hidden px-4 pb-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h2 id="main-folder-title" class="text-sm font-bold text-slate-800">전체 이력</h2>
+              <span id="main-folder-count" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full">0건</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="main-task-search" oninput="renderMainTaskTable()" placeholder="제목, 감리인, 시공사 검색..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+              <select id="main-task-status" onchange="renderMainTaskTable()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                <option value="ALL">상태: 전체</option><option value="진행중">진행중</option><option value="완료">완료</option><option value="보류">보류</option>
+              </select>
+              <button type="button" onclick="toggleMainSort()" id="main-sort-btn" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">최신순 ▾</button>
+            </div>
+          </div>
+          <div class="flex-1 overflow-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+                <tr>
+                  <th class="py-2.5 px-3 w-24">요청/발생일</th><th class="py-2.5 px-3 w-24">완료일</th><th class="py-2.5 px-3 w-24">구분</th>
+                  <th class="py-2.5 px-3 min-w-[200px]">제목/내용</th><th class="py-2.5 px-3 w-28">담당 감리인</th>
+                  <th class="py-2.5 px-3 w-20 text-center">상태</th><th class="py-2.5 px-3 min-w-[160px]">시공사/문서메모</th>
+                </tr>
+              </thead>
+              <tbody id="main-task-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== 2. SUB WORK VIEW (READ-ONLY) ==================== -->
+  <div id="view-sub" class="hidden flex-1 flex overflow-hidden">
+    <aside class="w-60 bg-white border-r border-slate-200 flex flex-col shrink-0">
+      <div class="p-3 border-b border-slate-200"><span class="text-xs font-bold text-slate-700">서브업무 카테고리</span></div>
+      <div id="sub-sidebar-list" class="flex-1 overflow-y-auto p-2.5 space-y-1"></div>
+    </aside>
+    <main class="flex-1 flex flex-col overflow-hidden bg-slate-50/70 p-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 id="sub-folder-title" class="text-sm font-bold text-slate-800">전체 보기</h2>
+            <span id="sub-folder-count" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full">0건</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="sub-task-search" oninput="renderSubTaskTable()" placeholder="제목, 감리인, 과업명..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+            <select id="sub-task-status" onchange="renderSubTaskTable()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">상태: 전체</option><option value="진행중">진행중</option><option value="완료">완료</option><option value="보류">보류</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex-1 overflow-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3 w-24">발생일</th><th class="py-2.5 px-3 w-24">완료일</th><th class="py-2.5 px-3 w-24">카테고리</th>
+                <th class="py-2.5 px-3 w-48">관련 과업</th><th class="py-2.5 px-3 min-w-[200px]">제목/내용</th>
+                <th class="py-2.5 px-3 w-28">담당 감리인</th><th class="py-2.5 px-3 w-20 text-center">상태</th><th class="py-2.5 px-3">비고</th>
+              </tr>
+            </thead>
+            <tbody id="sub-task-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== 3. BIDDING WORK VIEW (READ-ONLY) ==================== -->
+  <div id="view-bid" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50/70">
+    <div class="bg-white border-b border-slate-200 px-4 lg:px-6 py-3 shrink-0 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+          <button type="button" id="bid-subtab-proposal" onclick="switchBidTab('proposal')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-white text-emerald-700 shadow-sm">
+            제안서 작성 <span id="bid-cnt-proposal" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-100 text-emerald-700">0</span>
+          </button>
+          <button type="button" id="bid-subtab-no_proposal" onclick="switchBidTab('no_proposal')" class="px-3.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">
+            제안서 미작성 <span id="bid-cnt-no_proposal" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-200 text-slate-700">0</span>
+          </button>
+        </div>
+        <span id="bid-res-cnt" class="text-xs font-semibold text-slate-500">조회 0건</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="text" id="bid-search" oninput="renderBidList()" placeholder="과업명, 발주청, 비고, 면접 Q&A 검색..." class="flex-1 min-w-[180px] max-w-sm px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+        <select id="bid-filter-region" onchange="renderBidList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">지역: 전체</option></select>
+        <select id="bid-filter-bldg" onchange="renderBidList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">건축물 종류: 전체</option></select>
+        <select id="bid-filter-intv" onchange="renderBidList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+          <option value="ALL">면접여부: 전체</option><option value="YES">대면/실시</option><option value="NO">서면/미실시</option>
+        </select>
+        <select id="bid-filter-res" onchange="renderBidList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+          <option value="ALL">결과: 전체</option><option value="진행중">진행중</option><option value="낙찰">낙찰</option><option value="탈락">탈락</option>
+        </select>
+      </div>
+    </div>
+    <div id="bid-list-container" class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4"></div>
+  </div>
+
+  <!-- ==================== 4. SUPERVISOR DB & DEPLOYMENT VIEW (READ-ONLY) ==================== -->
+  <div id="view-sup" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50/70">
+    <div class="bg-white border-b border-slate-200 px-4 lg:px-6 pt-3 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-6">
+        <button type="button" id="sup-tab-list" onclick="switchSupSubTab('list')" class="pb-2.5 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700 transition-colors">감리인 목록</button>
+        <button type="button" id="sup-tab-deploy" onclick="switchSupSubTab('deploy')" class="pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors">배치현황</button>
+      </div>
+      <div id="sup-header-stats" class="pb-2 text-[11px] font-semibold text-slate-500"></div>
+    </div>
+
+    <div id="sup-panel-list" class="flex-1 flex flex-col overflow-hidden p-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-800">감리인 인력풀 (성명 클릭 시 상세 현황 조회)</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="sup-search" oninput="renderSupList()" placeholder="성명, 분야, 현장, 연락처..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+            <select id="sup-role-filter" onchange="renderSupList()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">구분: 전체</option><option value="책임감리">책임감리</option><option value="분야별 감리">분야별 감리</option><option value="비상주 감리">비상주 감리</option><option value="본부/대기">본부/대기</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex-1 overflow-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">성명</th><th class="py-2.5 px-3">구분</th><th class="py-2.5 px-3">직급/등급</th>
+                <th class="py-2.5 px-3">전문분야</th><th class="py-2.5 px-3">상태</th><th class="py-2.5 px-3">현재 배치현장</th>
+                <th class="py-2.5 px-3">전화번호 (클릭 복사)</th><th class="py-2.5 px-3">이메일 (클릭 복사)</th>
+              </tr>
+            </thead>
+            <tbody id="sup-list-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="sup-panel-deploy" class="hidden flex-1 flex flex-col overflow-hidden p-4 space-y-3">
+      <div id="deploy-kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0"></div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+          <button type="button" id="deploy-btn-sites" onclick="switchDeployMode('sites')" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-emerald-700 shadow-sm">현장별 배치현황 (상주+비상주)</button>
+          <button type="button" id="deploy-btn-withdraw" onclick="switchDeployMode('withdraw')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">분야별 철수 및 배치예정</button>
+        </div>
+        <div id="deploy-sites-bar" class="flex flex-wrap items-center gap-2">
+          <input type="text" id="ds-search" oninput="renderDeploySites()" placeholder="현장명, 지역, 감리인..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-44" />
+          <select id="ds-cat" onchange="renderDeploySites()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">공종: 전체</option><option value="건축">건축</option><option value="아파트">아파트</option><option value="환경">환경</option></select>
+          <select id="ds-status" onchange="renderDeploySites()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">상태: 전체</option><option value="정상근무">정상근무</option><option value="동절기/공사중지">동절기/공사중지</option><option value="종료예정">종료예정</option><option value="투입전">투입전</option></select>
+        </div>
+        <div id="deploy-wd-bar" class="hidden flex flex-wrap items-center gap-2">
+          <input type="text" id="wd-search" oninput="renderDeployWithdraw()" placeholder="성명, 현장, 비고..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-44" />
+          <select id="wd-field" onchange="renderDeployWithdraw()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">분야: 전체</option><option value="아파트">아파트</option><option value="건축">건축</option><option value="기계">기계</option><option value="플랜트">플랜트</option><option value="토목">토목</option></select>
+        </div>
+      </div>
+      <div id="deploy-sites-wrap" class="flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+            <tr><th class="py-2.5 px-3 w-16">공종</th><th class="py-2.5 px-3 w-24">지역</th><th class="py-2.5 px-3 min-w-[200px]">현장명 / 기간</th><th class="py-2.5 px-3 w-28 text-center">근무상태</th><th class="py-2.5 px-3 min-w-[200px]">상주 배치인원</th><th class="py-2.5 px-3 min-w-[150px]">비상주 배치인원</th></tr>
+          </thead>
+          <tbody id="deploy-sites-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+      <div id="deploy-wd-wrap" class="hidden flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+            <tr><th class="py-2.5 px-3">분야</th><th class="py-2.5 px-3">구분</th><th class="py-2.5 px-3">성명</th><th class="py-2.5 px-3">등급/자격</th><th class="py-2.5 px-3">거주지</th><th class="py-2.5 px-3">철수현장</th><th class="py-2.5 px-3">철수구분</th><th class="py-2.5 px-3">철수예정일</th><th class="py-2.5 px-3">투입예정현장</th><th class="py-2.5 px-3">배치기간</th><th class="py-2.5 px-3">비고</th></tr>
+          </thead>
+          <tbody id="deploy-wd-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RIGHT SUPERVISOR DETAIL DRAWER (READ-ONLY) ==================== -->
+  <div id="drawer-backdrop" onclick="closeDrawer()" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-40"></div>
+  <aside id="sup-drawer" class="fixed top-0 right-0 h-full w-full max-w-xl bg-white shadow-2xl border-l border-slate-200 z-50 transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <div id="drawer-header" class="p-5 border-b border-slate-200 bg-slate-50 shrink-0"></div>
+    <div class="px-5 pt-2.5 border-b border-slate-200 bg-white flex items-center gap-5 shrink-0">
+      <button type="button" id="dtab-work" onclick="switchDrawerTab('work')" class="pb-2.5 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700">처리 업무 현황</button>
+      <button type="button" id="dtab-bid" onclick="switchDrawerTab('bid')" class="pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">입찰 면접 이력</button>
+      <button type="button" id="dtab-deploy" onclick="switchDrawerTab('deploy')" class="pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">배치 및 예정 현황</button>
+    </div>
+    <div id="drawer-subbar" class="px-5 py-2 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0"></div>
+    <div id="drawer-body" class="flex-1 overflow-y-auto p-5 space-y-3 bg-slate-50/40"></div>
+  </aside>
+
+  <div id="toast-box" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & ANONYMIZED UNIFIED SEED DATA (v4.2 — STRICT 0-WRITE)
+    // =========================================================================
+    const SCHEMA_VERSION = '4.2', STORAGE_KEY = 'cm_support_app_v3_2';
+    const MAJOR_CATS = ['진행중', '종료'], DEFAULT_MINORS = ['건축', '플랜트'];
+    const DEFAULT_SUB_CATS = [
+      { id: 'coop_memo', name: '업무협조전', isSystem: true },
+      { id: 'expense', name: '지출결의서', isSystem: true },
+      { id: 'official_doc', name: '협조공문', isSystem: true }
+    ];
+    const MAIN_FOLDERS = [
+      { id: 'ALL', name: '전체 이력', isPre: false },
+      { id: 'progress_appt', name: '기성임명', isPre: false },
+      { id: 'progress_result', name: '기성결과', isPre: false },
+      { id: 'comp_appt', name: '준공임명', isPre: false },
+      { id: 'comp_result', name: '준공결과', isPre: false },
+      { id: 'pre_comp_appt', name: '예비준공임명', isPre: true },
+      { id: 'pre_comp_result', name: '예비준공결과', isPre: true },
+      { id: 'design_change', name: '설계변경', isPre: false },
+      { id: 'defect_support', name: '하자보수지원', isPre: false }
+    ];
+
+    function buildSeedData() {
+      return {
+        meta: { schemaVersion: SCHEMA_VERSION, updatedAt: '' },
+        supervisors: [
+          { id: 's1', name: '김도현', role: '책임감리', rank: '이사 / 고급', field: '건축', status: '현장상주', site: '가나시 중앙도서관 신축공사', phone: '010-0000-1001', email: 'cm01@example.com' },
+          { id: 's2', name: '이서준', role: '책임감리', rank: '전무 / 고급', field: '건축', status: '현장상주', site: '다라구 복합전망시설 조성사업', phone: '010-0000-1002', email: 'cm02@example.com' },
+          { id: 's3', name: '박민수', role: '책임감리', rank: '전무 / 특급', field: '건축', status: '현장상주', site: '마바시 남부 복합체육센터', phone: '010-0000-1003', email: 'cm03@example.com' },
+          { id: 's4', name: '최지훈', role: '책임감리', rank: '전무 / 특급', field: '건축', status: '현장상주', site: '사아시 창업지원센터 조성사업', phone: '010-0000-1004', email: 'cm04@example.com' },
+          { id: 's5', name: '정우성', role: '책임감리', rank: '전무 / 고급', field: '건축', status: '현장상주', site: '자차시 제2실내체육관 건설공사', phone: '010-0000-1005', email: 'cm05@example.com' },
+          { id: 's6', name: '강태오', role: '본부/대기', rank: '전무 / 특급', field: '건축', status: '대기', site: 'PQ대기 (본사)', phone: '010-0000-1006', email: 'cm06@example.com' },
+          { id: 's7', name: '조현우', role: '본부/대기', rank: '전무 / 특급', field: '건축', status: '대기', site: 'PQ대기 (본사)', phone: '010-0000-1007', email: 'cm07@example.com' },
+          { id: 's9', name: '윤성민', role: '분야별 감리', rank: '상무 / 특급', field: '기계', status: '현장상주', site: '가나시 중앙도서관 신축공사', phone: '010-0000-1009', email: 'cm09@example.com' },
+          { id: 's10', name: '장동혁', role: '분야별 감리', rank: '이사 / 초급', field: '기계', status: '현장상주', site: '다라구 복합전망시설 조성사업', phone: '010-0000-1010', email: 'cm10@example.com' },
+          { id: 's11', name: '임재현', role: '분야별 감리', rank: '이사 / 고급', field: '안전', status: '현장상주', site: '마바시 남부 복합체육센터', phone: '010-0000-1011', email: 'cm11@example.com' },
+          { id: 's12', name: '한승우', role: '분야별 감리', rank: '전무 / 중급', field: '건축', status: '현장상주', site: '사아시 창업지원센터 조성사업', phone: '010-0000-1012', email: 'cm12@example.com' },
+          { id: 's14', name: '오준영', role: '비상주 감리', rank: '부사장 / 특급', field: '건축구조', status: '비상주', site: '가나시 중앙도서관 외 2건', phone: '010-0000-1014', email: 'cm14@example.com' },
+          { id: 's15', name: '서민재', role: '비상주 감리', rank: '전무 / 특급', field: '건축', status: '비상주', site: '마바시 복합체육센터 외 1건', phone: '010-0000-1015', email: 'cm15@example.com' },
+          { id: 's16', name: '신동욱', role: '비상주 감리', rank: '상무 / 특급', field: '건축', status: '비상주', site: '사아시 창업지원센터 외 1건', phone: '010-0000-1016', email: 'cm16@example.com' }
+        ],
+        projects: [
+          { id: 'p1', name: '가나시 중앙도서관 신축공사 건설사업관리용역', client: '가나시', cost: 14800000000, startDate: '2025-03-01', endDate: '2026-12-31', hasPreCompletion: true, projectStatus: '진행중', startYear: '2025', workType: '건축', supervisors: { lead: ['s1'], field: ['s9'], nonResident: ['s14'] }, replacementLogs: [] },
+          { id: 'p2', name: '다라구 복합전망시설 조성사업 통합CM', client: '다라구', cost: 22500000000, startDate: '2025-05-01', endDate: '2027-02-28', hasPreCompletion: false, projectStatus: '진행중', startYear: '2025', workType: '플랜트', supervisors: { lead: ['s2'], field: ['s10'], nonResident: ['s14'] }, replacementLogs: [] },
+          { id: 'p3', name: '마바시 남부 복합체육센터 건립사업 외 3개소', client: '마바시', cost: 31200000000, startDate: '2026-01-15', endDate: '2027-08-07', hasPreCompletion: true, projectStatus: '진행중', startYear: '2026', workType: '건축', supervisors: { lead: ['s3'], field: ['s11'], nonResident: ['s15'] }, replacementLogs: [] },
+          { id: 'p4', name: '사아시 창업지원센터 조성사업 CM', client: '사아시', cost: 28900000000, startDate: '2026-02-01', endDate: '2027-09-13', hasPreCompletion: true, projectStatus: '진행중', startYear: '2026', workType: '플랜트', supervisors: { lead: ['s4'], field: ['s12'], nonResident: ['s16'] }, replacementLogs: [] },
+          { id: 'p5', name: '자차시 제2실내체육관 건설공사 감독권한대행 CM', client: '자차도시공사', cost: 19400000000, startDate: '2024-04-15', endDate: '2026-10-31', hasPreCompletion: false, projectStatus: '종료', startYear: '2024', workType: '건축', supervisors: { lead: ['s5'], field: ['s9'], nonResident: ['s16'] }, replacementLogs: [] }
+        ],
+        mainTasks: [
+          { id: 'mt1', projectId: 'p1', folderKey: 'progress_appt', reqDate: '2026-11-10', compDate: '2026-11-12', title: '[건축+토목] 제7회 기성검사자 임명', supervisorId: 's1', status: '완료', memo: '가나건설(주) / 기성률 79%' },
+          { id: 'mt2', projectId: 'p1', folderKey: 'progress_result', reqDate: '2026-11-18', compDate: '2026-11-20', title: '[건축+토목] 제7회 기성검사 결과보고', supervisorId: 's1', status: '완료', memo: '발주처 제출 완료' },
+          { id: 'mt3', projectId: 'p1', folderKey: 'progress_appt', reqDate: '2026-12-05', compDate: '2026-12-06', title: '[기계설비] 제2회 기성검사자 임명', supervisorId: 's9', status: '완료', memo: '하위감리(기계) 처리' },
+          { id: 'mt4', projectId: 'p1', folderKey: 'pre_comp_appt', reqDate: '2026-12-20', compDate: '', title: '예비준공검사자 임명 요청 (발주처 요청)', supervisorId: 's14', status: '진행중', memo: '비상주 구조검토 포함' },
+          { id: 'mt5', projectId: 'p2', folderKey: 'design_change', reqDate: '2026-11-25', compDate: '2026-12-02', title: '복합전망시설 기계실 배관 설계변경', supervisorId: 's10', status: '완료', memo: '실정보고 승인' },
+          { id: 'mt6', projectId: 'p3', folderKey: 'comp_appt', reqDate: '2026-12-22', compDate: '2026-12-23', title: '[기반공사] 준공검사자 임명', supervisorId: 's3', status: '완료', memo: '발주처 공문 발송' },
+          { id: 'mt7', projectId: 'p5', folderKey: 'defect_support', reqDate: '2026-12-26', compDate: '', title: '실내체육관 마루바닥 습도조절 하자보수 지원', supervisorId: 's5', status: '진행중', memo: '초기 하자 점검' }
+        ],
+        subCategories: DEFAULT_SUB_CATS.map(c => ({ ...c })),
+        subTasks: [
+          { id: 'st1', catId: 'coop_memo', projectId: 'p1', reqDate: '2026-12-10', compDate: '2026-12-12', title: '동절기 대비 콘크리트 보양 본사 기술검토', supervisorId: 's9', status: '완료', note: '회신 완료' },
+          { id: 'st2', catId: 'expense', projectId: '', reqDate: '2026-12-24', compDate: '2026-12-26', title: '샘플 체육센터 면접 참여 출장비 지출결의', supervisorId: 's7', status: '완료', note: '정산 완료' },
+          { id: 'st3', catId: 'official_doc', projectId: 'p3', reqDate: '2026-12-22', compDate: '2026-12-23', title: '준공검사자 임명 통보 협조공문', supervisorId: 's11', status: '완료', note: '발주처 수신' }
+        ],
+        bids: [
+          { id: 'b1', bidType: 'proposal', client: 'A도 타파시', region: 'A도 타파', bldgType: '지식산업센터', name: '타파시 공공임대형 지식산업센터 건립사업 CM', amount: 2758600000, period: '24개월', submitDate: '2027-01-04', interviewMethod: '대면면접', qaDeadline: '2026-12-24', qaReplyDate: '2026-12-28', qaContent: '지하층 흙막이 계측빈도 질의 회신 완료', officialName: '김주무관', officialPhone: '043-000-1425', restrictions: 'A4 20매 이내, 익명 처리 필수', practiceDate: '2027-01-08 14:00', interviewDate: '2027-01-12', docDelivered: false, leadSupId: 's6', fieldSupIds: ['s12'], result: '진행중', note: '공동도급 65%', interviewQAs: [{ q: '중량물 하중 구간의 구조 품질관리 방안은?', a: '타설 전 3단계 합동검측을 수행하겠습니다.' }] },
+          { id: 'b2', bidType: 'no_proposal', client: 'B광역시 하가구', region: 'B시 하가', bldgType: '공동주택', name: '하가구역 재개발사업 공동주택 신축공사 감리용역', amount: 17100000000, period: '30개월', submitDate: '', interviewMethod: '면접 실시', qaDeadline: '', qaReplyDate: '', qaContent: '', officialName: '', officialPhone: '', restrictions: '', practiceDate: '2026-12-28 14:00', interviewDate: '2026-12-30', docDelivered: true, leadSupId: 's6', fieldSupIds: ['s11'], result: '진행중', note: '공동도급 70%', interviewQAs: [{ q: '도심지 터파기 민원 및 안전 대책은?', a: '사전균열조사 및 자동화 계측을 적용하겠습니다.' }] },
+          { id: 'b3', bidType: 'no_proposal', client: 'C도 교육청', region: 'C도', bldgType: '교육시설', name: '(가칭)샘플고등학교 신축공사 CM', amount: 1720634000, period: '24개월', submitDate: '', interviewMethod: '면접 미실시', qaDeadline: '', qaReplyDate: '', qaContent: '', officialName: '김주무관', officialPhone: '070-0000-7580', restrictions: '', practiceDate: '', interviewDate: '', docDelivered: true, leadSupId: 's4', fieldSupIds: ['s12'], result: '낙찰', note: '최종 낙찰 완료', interviewQAs: [] }
+        ],
+        deploymentSites: [
+          { id: 'ds1', category: '건축', region: 'A도 가나', siteName: '가나시 중앙도서관 신축공사', startDate: '2025-03-01', endDate: '2026-12-31', status: '종료예정', residents: [{ supId: 's1', isLeader: true }, { supId: 's9', isLeader: false }], nonResidents: [{ supId: 's14' }] },
+          { id: 'ds2', category: '건축', region: 'B도 마바', siteName: '마바시 남부 복합체육센터', startDate: '2026-01-15', endDate: '2027-08-07', status: '정상근무', residents: [{ supId: 's3', isLeader: true }, { supId: 's11', isLeader: false }], nonResidents: [{ supId: 's15' }] }
+        ],
+        withdrawals: [
+          { id: 'w1', field: '건축', roleType: '책임', name: '강태오', qual: '특급 / 건축시공기술사', residence: '남부권', fromSite: '자차시 제2실내체육관', withdrawType: '종료', withdrawDate: '2026-09-30', toSite: '타파시 지식산업센터 PQ대기', deployPeriod: '27.02 예정', note: '평가인원' },
+          { id: 'w2', field: '기계', roleType: '분야', name: '윤성민', qual: '특급 / 건설기계설비기사', residence: '수도권', fromSite: '가나시 중앙도서관', withdrawType: '종료예정', withdrawDate: '2026-12-31', toSite: 'A지원센터 착임 예정', deployPeriod: '27.01 ~', note: '분야기술인 착임' }
+        ],
+        yearOrder: { '진행중': ['2026', '2025'], '종료': ['2025', '2024'] },
+        minorFolders: { '진행중|2026': ['건축', '플랜트'], '진행중|2025': ['건축', '플랜트'], '종료|2025': ['건축', '플랜트'], '종료|2024': ['건축', '플랜트'] }
+      };
+    }
+
+    // =========================================================================
+    // 2. READ-ONLY DATASTORE ADAPTER, HELPERS & STATE
+    // =========================================================================
+    const $ = id => document.getElementById(id);
+    const val = id => ($(id)?.value ?? '');
+    const tval = id => val(id).trim();
+    const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const jsArg = s => esc(JSON.stringify(String(s ?? '')));
+    const optsHtml = (arr, vFn, lFn, first = '') => first + arr.map(x => `<option value="${esc(vFn(x))}">${esc(lFn(x))}</option>`).join('');
+
+    const DataStore = {
+      normalize(d) {
+        if (!d || typeof d !== 'object') d = buildSeedData();
+        ['supervisors', 'projects', 'mainTasks', 'subCategories', 'subTasks', 'bids', 'deploymentSites', 'withdrawals'].forEach(k => {
+          d[k] = Array.isArray(d[k]) ? d[k].filter(item => item && typeof item === 'object') : [];
+        });
+        d.meta = { schemaVersion: d.meta?.schemaVersion || SCHEMA_VERSION, updatedAt: d.meta?.updatedAt || '' };
+        if (!d.yearOrder || typeof d.yearOrder !== 'object') d.yearOrder = { '진행중': [], '종료': [] };
+        if (!d.minorFolders || typeof d.minorFolders !== 'object') d.minorFolders = {};
+        MAJOR_CATS.forEach(m => {
+          d.yearOrder[m] = Array.from(new Set((Array.isArray(d.yearOrder[m]) ? d.yearOrder[m] : []).map(y => String(y ?? '').trim()).filter(Boolean)));
+          d.yearOrder[m].forEach(y => { if (!Array.isArray(d.minorFolders[`${m}|${y}`])) d.minorFolders[`${m}|${y}`] = [...DEFAULT_MINORS]; });
+        });
+        d.projects.forEach(p => {
+          if (!MAJOR_CATS.includes(p.projectStatus)) p.projectStatus = '진행중';
+          p.startYear = String(p.startYear ?? String(p.startDate || '2026').slice(0, 4)).trim();
+          p.workType = p.startYear ? String(p.workType ?? '건축').trim() : '';
+          p.supervisors = {
+            lead: Array.isArray(p.supervisors?.lead) ? p.supervisors.lead : [],
+            field: Array.isArray(p.supervisors?.field) ? p.supervisors.field : [],
+            nonResident: Array.isArray(p.supervisors?.nonResident) ? p.supervisors.nonResident : []
+          };
+          if (!Array.isArray(p.replacementLogs)) p.replacementLogs = [];
+          if (p.startYear) {
+            if (!d.yearOrder[p.projectStatus].includes(p.startYear)) d.yearOrder[p.projectStatus].push(p.startYear);
+            const yk = `${p.projectStatus}|${p.startYear}`;
+            if (!Array.isArray(d.minorFolders[yk])) d.minorFolders[yk] = [...DEFAULT_MINORS];
+            if (p.workType && !d.minorFolders[yk].includes(p.workType)) d.minorFolders[yk].push(p.workType);
+          }
+        });
+        if (!d.subCategories.length) d.subCategories = DEFAULT_SUB_CATS.map(c => ({ ...c }));
+        return d;
+      }
+    };
+
+    function resolveSafeRemoteUrl(param) {
+      if (!param) return null;
+      const proto = window.location.protocol;
+      if (proto !== 'http:' && proto !== 'https:') return null;
+      const trimmed = String(param).trim();
+      if (!trimmed || trimmed.includes('..') || /^javascript:/i.test(trimmed)) return null;
+      try {
+        const u = new URL(trimmed, window.location.href);
+        if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.origin !== window.location.origin) return null;
+        if (!u.pathname.toLowerCase().endsWith('.json')) return null;
+        return u.href;
+      } catch (e) { return null; }
+    }
+
+    const state = {
+      data: null,
+      sourceMode: 'seed',
+      sourceLabel: '',
+      sourceTime: '',
+      remoteUrl: null,
+      topTab: 'main',
+      selProjId: null, selMainFolder: 'ALL',
+      expMajor: { '진행중': true, '종료': true }, expYear: {}, expMinor: {}, expProjs: {}, expRepLogs: {},
+      mainSortDesc: true, selSubCat: 'ALL', bidTab: 'proposal', expBidQAs: {},
+      supSubTab: 'list', deployMode: 'sites',
+      drawerSupId: null, drawerTab: 'work', drawerWorkFilter: 'ALL', dragDepth: 0,
+      syncTimer: null, lastSyncToastAt: 0
+    };
+
+    const getSup = id => state.data.supervisors.find(s => s.id === id) || null;
+    const getSupByName = nm => state.data.supervisors.find(s => s.name === nm) || null;
+    const getFolderName = id => (MAIN_FOLDERS.find(x => x.id === id) || {}).name || id;
+    const getSubCatName = id => (state.data.subCategories.find(x => x.id === id) || {}).name || id;
+    const getMinors = (m, y) => (state.data.minorFolders[`${m}|${y}`] || [...DEFAULT_MINORS]);
+    const todayLocal = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+    function parseLocalDate(str) {
+      if (!str) return null;
+      const m = String(str).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+      const d = new Date(str);
+      return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    const fmtWon = v => { const n = Number(v || 0); return n >= 1e8 ? `${n.toLocaleString('ko-KR')}원 (${(n / 1e8).toFixed(1).replace(/\.0$/, '')}억)` : `${n.toLocaleString('ko-KR')}원`; };
+    function fmtTime(iso) {
+      if (!iso) return '-';
+      const dt = new Date(iso);
+      if (isNaN(dt)) return String(iso);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    }
+    function calcProgress(s, e) {
+      const ds = parseLocalDate(s), de = parseLocalDate(e);
+      if (!ds || !de) return { pct: 0, dday: '-' };
+      const now = todayLocal(), pct = Math.min(100, Math.max(0, Math.round(((now - ds) / Math.max(1, de - ds)) * 100)));
+      const diff = Math.round((de - now) / 86400000);
+      return { pct, dday: diff > 0 ? `D-${diff}` : (diff === 0 ? 'D-Day' : `종료(+${Math.abs(diff)}일)`) };
+    }
+    function calcDDay(d) {
+      const t = parseLocalDate(d); if (!t) return null;
+      const diff = Math.round((t - todayLocal()) / 86400000);
+      if (diff > 7) return { text: `D-${diff}`, cls: 'bg-indigo-100 text-indigo-700' };
+      return diff >= 0 ? { text: diff === 0 ? 'D-Day' : `D-${diff}`, cls: 'bg-rose-100 text-rose-700' } : { text: `마감(+${Math.abs(diff)}일)`, cls: 'bg-slate-200 text-slate-600' };
+    }
+    const statusBadge = st => `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full border ${st === '완료' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (st === '보류' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-sky-50 text-sky-700 border-sky-200')}">${esc(st || '진행중')}</span>`;
+    const resStyle = r => r === '낙찰' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : (r === '탈락' ? 'bg-rose-50 text-rose-700 border-rose-300' : 'bg-sky-50 text-sky-700 border-sky-300');
+    const deployStatusBadge = st => `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${st === '정상근무' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (st === '동절기/공사중지' ? 'bg-rose-50 text-rose-700 border-rose-200' : (st === '종료예정' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200'))}">${esc(st || '-')}</span>`;
+
+    function setTabClasses(ids, active, onCls, offCls) { ids.forEach(k => { const el = $(k); if (el) el.className = k === active ? onCls : offCls; }); }
+    function copyText(text, label) {
+      if (!text) return;
+      try { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(`${label} 복사됨: ${text}`); }
+      catch (e) { showToast('복사에 실패했습니다.'); }
+    }
+    function showToast(msg) {
+      const box = $('toast-box'); if (!box) return;
+      while (box.children.length >= 3) box.firstElementChild?.remove();
+      const el = document.createElement('div');
+      el.className = 'bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg pointer-events-auto transition-opacity';
+      el.textContent = msg; box.appendChild(el);
+      setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); }, 2300);
+    }
+
+    // =========================================================================
+    // 3. DATA LOADING & SOURCE STATE MANAGEMENT (0-WRITE)
+    // =========================================================================
+    function expandPath(p) {
+      if (!p) return;
+      state.expMajor[p.projectStatus] = true;
+      if (p.startYear) { state.expYear[`${p.projectStatus}|${p.startYear}`] = true; if (p.workType) state.expMinor[`${p.projectStatus}|${p.startYear}|${p.workType}`] = true; }
+      state.expProjs[p.id] = true;
+    }
+
+    function sanitizeSelectionState() {
+      let p = state.data.projects.find(x => x.id === state.selProjId) || null;
+      if (!p) { p = state.data.projects[0] || null; state.selProjId = p?.id || null; state.selMainFolder = 'ALL'; if (p) expandPath(p); }
+      if (p && !p.hasPreCompletion && String(state.selMainFolder || '').startsWith('pre_comp_')) state.selMainFolder = 'ALL';
+      if (state.selSubCat !== 'ALL' && !state.data.subCategories.some(c => c.id === state.selSubCat)) state.selSubCat = 'ALL';
+    }
+
+    function updateSourceUI() {
+      const badge = $('source-badge'), meta = $('sync-meta-badge'), strip = $('notice-strip'), pill = $('notice-pill'), desc = $('source-desc');
+      const btnRemote = $('btn-reload-remote'), btnBack = $('btn-back-live');
+      const ver = state.data?.meta?.schemaVersion || SCHEMA_VERSION;
+
+      btnRemote.classList.toggle('hidden', state.sourceMode !== 'remote');
+      btnBack.classList.toggle('hidden', state.sourceMode !== 'file' && state.sourceMode !== 'remote');
+
+      if (state.sourceMode === 'live') {
+        badge.className = 'hidden md:inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-emerald-300 border border-slate-700 whitespace-nowrap';
+        badge.textContent = '● 실시간 로컬 연동';
+        meta.textContent = `v${ver} · 기준 ${fmtTime(state.sourceTime)}`;
+        strip.className = 'bg-emerald-50 border-b border-emerald-200 px-4 lg:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-900 shrink-0';
+        pill.className = 'px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px] shrink-0';
+        pill.textContent = '🔒 읽기 전용';
+        desc.textContent = '동일 브라우저의 2. 입력·수정 페이지와 실시간 자동 연동 중입니다. (모든 등록·수정·삭제 원천 차단)';
+      } else if (state.sourceMode === 'file') {
+        badge.className = 'hidden md:inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-950 text-indigo-200 border border-indigo-500/40 whitespace-nowrap';
+        badge.textContent = `📄 공유 파일: ${state.sourceLabel}`;
+        meta.textContent = `v${ver} · 기준 ${fmtTime(state.sourceTime)}`;
+        strip.className = 'bg-indigo-50 border-b border-indigo-200 px-4 lg:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-indigo-900 shrink-0';
+        pill.className = 'px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold text-[10px] shrink-0';
+        pill.textContent = '📄 공유 JSON 열람';
+        desc.textContent = `불러온 파일(${state.sourceLabel})을 읽기 전용으로 열람 중입니다. 기준 시각: ${fmtTime(state.sourceTime)}`;
+      } else if (state.sourceMode === 'remote') {
+        badge.className = 'hidden md:inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-950 text-sky-200 border border-sky-500/40 whitespace-nowrap';
+        badge.textContent = '🌐 원격 공유 데이터';
+        meta.textContent = `v${ver} · 기준 ${fmtTime(state.sourceTime)}`;
+        strip.className = 'bg-sky-50 border-b border-sky-200 px-4 lg:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-sky-900 shrink-0';
+        pill.className = 'px-2 py-0.5 rounded-full bg-sky-600 text-white font-bold text-[10px] shrink-0';
+        pill.textContent = '🌐 원격 JSON 열람';
+        desc.textContent = `동일 출처 공유 파일(${state.sourceLabel})을 열람 중입니다. 기준 시각: ${fmtTime(state.sourceTime)}`;
+      } else {
+        badge.className = 'hidden md:inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-950 text-amber-200 border border-amber-500/50 whitespace-nowrap';
+        badge.textContent = '⚠️ 기본 샘플 (공유 JSON 열기 필요)';
+        meta.textContent = `v${ver} · 예시 데이터`;
+        strip.className = 'bg-amber-50 border-b border-amber-200 px-4 lg:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950 shrink-0';
+        pill.className = 'px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold text-[10px] shrink-0';
+        pill.textContent = '⚠️ 기본 샘플 표시중';
+        desc.textContent = '저장된 로컬 데이터가 없어 예시 샘플을 표시 중입니다. 전달받은 .json 파일을 화면에 드래그하거나 우측 상단 [공유 JSON 열기]를 클릭하세요.';
+      }
+    }
+
+    function applyDataAndRender(rawObj, mode, label = '', timeStr = '') {
+      state.data = DataStore.normalize(rawObj);
+      state.sourceMode = mode;
+      state.sourceLabel = label;
+      state.sourceTime = timeStr || state.data.meta?.updatedAt || '';
+      MAJOR_CATS.forEach(m => {
+        state.expMajor[m] = true;
+        (state.data.yearOrder[m] || []).forEach(y => {
+          const yk = `${m}|${y}`;
+          if (state.expYear[yk] === undefined) state.expYear[yk] = true;
+          getMinors(m, y).forEach(mn => { if (state.expMinor[`${yk}|${mn}`] === undefined) state.expMinor[`${yk}|${mn}`] = true; });
+        });
+      });
+      sanitizeSelectionState();
+      updateSourceUI();
+      switchTopTab(state.topTab);
+      syncOpenDrawer();
+    }
+
+    function loadLiveStorage() {
+      let raw = null;
+      try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.projects) && Array.isArray(parsed.supervisors)) {
+            return applyDataAndRender(parsed, 'live', '로컬 저장소', parsed.meta?.updatedAt || '');
+          }
+        } catch (e) {}
+      }
+      applyDataAndRender(buildSeedData(), 'seed', '기본 샘플', '');
+    }
+
+    async function loadRemoteJSON(url) {
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const parsed = await res.json();
+        const next = parsed?.data || parsed;
+        if (!next || !Array.isArray(next.projects) || !Array.isArray(next.supervisors)) {
+          throw new Error('올바른 감리지원 공유 JSON 구조가 아닙니다.');
+        }
+        state.remoteUrl = url;
+        const fname = url.split('/').pop() || 'shared.json';
+        applyDataAndRender(next, 'remote', fname, parsed?.exportedAt || next.meta?.updatedAt || '');
+        showToast(`원격 공유 데이터(${fname})를 불러왔습니다.`);
+      } catch (err) {
+        state.remoteUrl = null;
+        loadLiveStorage();
+        showToast('원격 JSON 불러오기 실패: 로컬 모드로 전환했습니다.');
+      }
+    }
+    function reloadRemoteJSON() { if (state.remoteUrl) loadRemoteJSON(state.remoteUrl); }
+
+    function processJSONFile(file) {
+      if (!file) return;
+      if (!String(file.name || '').toLowerCase().endsWith('.json') && file.type && !file.type.includes('json')) {
+        return showToast('JSON(.json) 파일만 열 수 있습니다.');
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const next = parsed?.data || parsed;
+          if (!next || !Array.isArray(next.projects) || !Array.isArray(next.supervisors)) {
+            throw new Error('projects / supervisors 배열이 누락된 파일입니다.');
+          }
+          state.remoteUrl = null;
+          applyDataAndRender(next, 'file', file.name, parsed?.exportedAt || next.meta?.updatedAt || '');
+          showToast(`공유 파일(${file.name})을 읽기 전용으로 열었습니다.`);
+        } catch (err) {
+          showToast('JSON 파일 형식이 올바르지 않습니다. 기존 화면을 유지합니다.');
+        }
+      };
+      reader.onerror = () => showToast('파일을 읽는 중 오류가 발생했습니다.');
+      reader.readAsText(file);
+    }
+    function loadSharedJSON(e) {
+      const f = e.target.files?.[0];
+      e.target.value = '';
+      if (f) processJSONFile(f);
+    }
+    function resetToLiveSync() {
+      state.remoteUrl = null;
+      loadLiveStorage();
+      showToast('로컬 저장소 연동 모드로 복귀했습니다.');
+    }
+
+    function switchTopTab(tab) {
+      state.topTab = tab;
+      ['main', 'sub', 'bid', 'sup'].forEach(t => $(`view-${t}`).classList.toggle('hidden', t !== tab));
+      setTabClasses(['tab-main', 'tab-sub', 'tab-bid', 'tab-sup'], `tab-${tab}`,
+        'px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap bg-emerald-600 text-white shadow-sm',
+        'px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap text-slate-300 hover:text-white');
+      if (tab === 'main') { renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); }
+      else if (tab === 'sub') { renderSubSidebar(); renderSubTaskTable(); }
+      else if (tab === 'bid') { updateBidFilters(); switchBidTab(state.bidTab); }
+      else switchSupSubTab(state.supSubTab);
+    }
+
+    // =========================================================================
+    // 4. VIEW RENDERERS (MAIN / SUB / BID / SUPERVISOR & DEPLOYMENT)
+    // =========================================================================
+    function renderProjNode(p) {
+      const isSel = p.id === state.selProjId, isExp = !!state.expProjs[p.id];
+      const folders = MAIN_FOLDERS.filter(f => !f.isPre || p.hasPreCompletion);
+      return `<div class="rounded-lg border ${isSel ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-200 bg-white'} overflow-hidden">
+        <div class="px-2 py-1.5 flex items-center gap-1 text-xs font-semibold ${isSel ? 'text-emerald-900' : 'text-slate-700 hover:bg-slate-50'}">
+          <button type="button" onclick="state.expProjs[${jsArg(p.id)}]=!state.expProjs[${jsArg(p.id)}];renderMainSidebar()" class="w-4 text-slate-400 hover:text-slate-700 text-[10px] shrink-0">${isExp ? '▾' : '▸'}</button>
+          <button type="button" onclick="selectOrToggleProj(${jsArg(p.id)})" class="flex-1 text-left truncate">${esc(p.name)}</button>
+        </div>
+        ${isExp ? `<div class="px-2 pb-2 pt-1 space-y-0.5 border-t border-slate-100 bg-white">
+          ${folders.map(f => {
+            const cnt = state.data.mainTasks.filter(t => t.projectId === p.id && (f.id === 'ALL' ? (p.hasPreCompletion || !String(t.folderKey || '').startsWith('pre_comp_')) : t.folderKey === f.id)).length;
+            const act = isSel && state.selMainFolder === f.id;
+            return `<button type="button" onclick="selectFolder(${jsArg(p.id)},${jsArg(f.id)})" class="w-full flex items-center justify-between px-2 py-1 rounded text-[11px] ${act ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-600 hover:bg-slate-100'}"><span class="truncate">${f.isPre ? '★ ' : ''}${esc(f.name)}</span><span class="text-[10px] opacity-80">${cnt}</span></button>`;
+          }).join('')}
+        </div>` : ''}
+      </div>`;
+    }
+
+    function renderMainSidebar() {
+      const q = tval('main-proj-search').toLowerCase();
+      $('stat-proj-cnt').textContent = `${state.data.projects.length}건`;
+      $('main-sidebar-tree').innerHTML = MAJOR_CATS.map(m => {
+        const mProjs = state.data.projects.filter(p => p.projectStatus === m && (!q || String(p.name || '').toLowerCase().includes(q) || String(p.client || '').toLowerCase().includes(q) || String(p.startYear || '').includes(q)));
+        const direct = mProjs.filter(p => !p.startYear), yrs = state.data.yearOrder[m] || [], isMExp = !!state.expMajor[m];
+        return `<div class="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+          <div onclick="state.expMajor[${jsArg(m)}]=!state.expMajor[${jsArg(m)}];renderMainSidebar()" class="px-2.5 py-2 flex items-center justify-between cursor-pointer ${m === '진행중' ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-200/70 text-slate-700'}">
+            <span class="text-xs font-bold">${isMExp ? '▾' : '▸'} ${m}</span><span class="px-1.5 py-0.5 text-[10px] font-bold bg-white/90 rounded-full">${mProjs.length}</span>
+          </div>
+          ${isMExp ? `<div class="p-1.5 space-y-1.5">
+            ${direct.length ? `<div class="p-1.5 rounded-lg border border-dashed border-amber-300 bg-amber-50/50 space-y-1"><div class="text-[10px] font-bold text-amber-800 px-1">연도 미배치 과업 (${direct.length})</div>${direct.map(renderProjNode).join('')}</div>` : ''}
+            ${yrs.map(y => {
+              const yk = `${m}|${y}`, isYExp = !!state.expYear[yk], yP = mProjs.filter(p => p.startYear === y), noMn = yP.filter(p => !p.workType);
+              if (!yP.length && q) return '';
+              return `<div class="rounded-lg border border-slate-200 bg-white overflow-hidden">
+                <button type="button" onclick="state.expYear[${jsArg(yk)}]=!state.expYear[${jsArg(yk)}];renderMainSidebar()" class="w-full px-2.5 py-1.5 bg-slate-50 flex items-center justify-between text-[11px] font-bold text-slate-700">
+                  <span>${isYExp ? '▾' : '▸'} ${esc(y)}년</span><span class="text-[10px] font-normal text-slate-400">(${yP.length})</span>
+                </button>
+                ${isYExp ? `<div class="p-1.5 space-y-1.5">
+                  ${noMn.length ? `<div class="p-1 rounded border border-dashed border-sky-300 bg-sky-50/40 space-y-1"><div class="text-[10px] font-bold text-sky-800 px-1">소분류 미배치 (${noMn.length})</div>${noMn.map(renderProjNode).join('')}</div>` : ''}
+                  ${getMinors(m, y).map(mn => {
+                    const mk = `${yk}|${mn}`, isMnExp = !!state.expMinor[mk], mnP = yP.filter(p => p.workType === mn);
+                    if (!mnP.length && q) return '';
+                    return `<div class="rounded-md border border-slate-100 bg-slate-50/60">
+                      <button type="button" onclick="state.expMinor[${jsArg(mk)}]=!state.expMinor[${jsArg(mk)}];renderMainSidebar()" class="w-full px-2 py-1 flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                        <span class="truncate">${isMnExp ? '▾' : '▸'} 📁 ${esc(mn)}</span><span class="text-[10px] font-normal text-slate-400">(${mnP.length})</span>
+                      </button>
+                      ${isMnExp && mnP.length ? `<div class="px-1.5 pb-1.5 space-y-1">${mnP.map(renderProjNode).join('')}</div>` : ''}
+                    </div>`;
+                  }).join('')}
+                </div>` : ''}
+              </div>`;
+            }).join('')}
+            ${!yrs.length && !direct.length ? '<div class="py-3 text-center text-[11px] text-slate-400">등록된 연도/과업 없음</div>' : ''}
+          </div>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function selectOrToggleProj(pid) {
+      if (state.selProjId === pid) state.expProjs[pid] = !state.expProjs[pid];
+      else { state.selProjId = pid; state.selMainFolder = 'ALL'; state.expProjs[pid] = true; }
+      renderMainSidebar(); renderProjSummary(); renderMainTaskTable();
+    }
+    function selectFolder(pid, fid) { state.selProjId = pid; state.selMainFolder = fid; renderMainSidebar(); renderProjSummary(); renderMainTaskTable(); }
+
+    function renderProjSummary() {
+      const box = $('main-proj-summary'), p = state.data.projects.find(x => x.id === state.selProjId);
+      if (!p) { box.innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-400">좌측 목록에서 과업을 선택해 주세요.</div>'; return; }
+      const pr = calcProgress(p.startDate, p.endDate), logs = p.replacementLogs || [];
+      const chip = (id, cls) => { const s = getSup(id); return s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${cls} hover:opacity-85">${esc(s.name)} <span class="font-normal opacity-75">(${esc(s.field)})</span></button>` : ''; };
+      box.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <span class="px-2 py-0.5 text-[10px] font-bold rounded-full border ${p.projectStatus === '진행중' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-300'}">${esc(p.projectStatus)}</span>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-600">${p.startYear ? esc(p.startYear) + '년' : '연도 미배치'} · ${p.workType ? esc(p.workType) : '소분류 미배치'}</span>
+              ${p.hasPreCompletion ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-200">★ 예비준공 활성</span>' : ''}
+              <span class="text-[11px] text-slate-500 font-medium">${esc(p.client || '')}</span>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">${esc(p.name)}</h2>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><div class="text-[10px] text-slate-400">공사비</div><div class="font-bold text-slate-800 mt-0.5">${fmtWon(p.cost)}</div></div>
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><div class="flex justify-between text-[10px] text-slate-400"><span>용역기간</span><span class="font-bold text-emerald-600">${pr.dday} (${pr.pct}%)</span></div><div class="font-bold text-slate-800 mt-0.5">${esc(p.startDate)} ~ ${esc(p.endDate)}</div><div class="w-full h-1.5 bg-slate-200 rounded-full mt-1.5 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${pr.pct}%"></div></div></div>
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 space-y-1">
+            <div class="flex flex-wrap items-center gap-1"><span class="text-[10px] font-bold text-slate-500">책임:</span>${(p.supervisors?.lead || []).map(id => chip(id, 'bg-slate-900 text-white border-slate-900')).join('') || '<span class="text-[11px] text-slate-400">미배정</span>'}</div>
+            <div class="flex flex-wrap items-center gap-1"><span class="text-[10px] font-bold text-slate-500">분야/비상주:</span>${(p.supervisors?.field || []).map(id => chip(id, 'bg-sky-50 text-sky-800 border-sky-200')).join('')}${(p.supervisors?.nonResident || []).map(id => chip(id, 'bg-emerald-50 text-emerald-800 border-emerald-200')).join('')}</div>
+          </div>
+        </div>
+        ${logs.length ? `<div class="pt-2 border-t border-slate-100 text-[11px] text-slate-600"><div class="flex items-center justify-between gap-2"><span class="truncate"><strong>감리인 교체 이력 (${logs.length}건):</strong> ${esc(logs[0])}</span>${logs.length > 1 ? `<button type="button" onclick="state.expRepLogs[${jsArg(p.id)}]=!state.expRepLogs[${jsArg(p.id)}];renderProjSummary()" class="text-emerald-700 font-semibold hover:underline shrink-0">${state.expRepLogs[p.id] ? '접기 ▴' : '전체보기 ▾'}</button>` : ''}</div>${state.expRepLogs[p.id] ? `<ul class="mt-1.5 pl-3 list-disc space-y-0.5 text-slate-500">${logs.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>` : ''}
+      </div>`;
+    }
+
+    function toggleMainSort() { state.mainSortDesc = !state.mainSortDesc; $('main-sort-btn').textContent = state.mainSortDesc ? '최신순 ▾' : '과거순 ▴'; renderMainTaskTable(); }
+    function renderMainTaskTable() {
+      sanitizeSelectionState();
+      const p = state.data.projects.find(x => x.id === state.selProjId), tbody = $('main-task-tbody');
+      if (!p) { $('main-folder-title').textContent = '선택된 과업 없음'; $('main-folder-count').textContent = '0건'; tbody.innerHTML = '<tr><td colspan="7" class="py-12 text-center text-slate-400">조회할 과업이 없습니다.</td></tr>'; return; }
+      const fm = MAIN_FOLDERS.find(x => x.id === state.selMainFolder) || MAIN_FOLDERS[0];
+      $('main-folder-title').textContent = fm.name;
+      const q = tval('main-task-search').toLowerCase(), stF = val('main-task-status');
+      let list = state.data.mainTasks.filter(t => t.projectId === p.id && (state.selMainFolder === 'ALL' ? (p.hasPreCompletion || !String(t.folderKey || '').startsWith('pre_comp_')) : t.folderKey === state.selMainFolder));
+      if (stF !== 'ALL') list = list.filter(t => t.status === stF);
+      if (q) list = list.filter(t => (String(t.title || '') + ' ' + String(t.memo || '') + ' ' + String(getSup(t.supervisorId)?.name || '')).toLowerCase().includes(q));
+      list.sort((a, b) => state.mainSortDesc ? String(b.reqDate || '').localeCompare(String(a.reqDate || '')) : String(a.reqDate || '').localeCompare(String(b.reqDate || '')));
+      $('main-folder-count').textContent = `${list.length}건`;
+      tbody.innerHTML = list.length ? list.map(t => {
+        const s = getSup(t.supervisorId);
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${esc(t.reqDate || '-')}</td><td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${esc(t.compDate || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded ${String(t.folderKey || '').startsWith('pre_comp_') ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'} font-semibold text-[11px]">${esc(getFolderName(t.folderKey))}</span></td><td class="py-2.5 px-3 font-semibold text-slate-800">${esc(t.title)}</td><td class="py-2.5 px-3 whitespace-nowrap">${s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="font-bold text-emerald-700 hover:underline">${esc(s.name)} <span class="font-normal text-[10px] text-slate-500">(${esc(s.field)})</span></button>` : '<span class="text-slate-400">미지정/삭제됨</span>'}</td><td class="py-2.5 px-3 text-center">${statusBadge(t.status)}</td><td class="py-2.5 px-3 text-slate-600">${esc(t.memo || '-')}</td></tr>`;
+      }).join('') : '<tr><td colspan="7" class="py-12 text-center text-slate-400">등록된 이력이 없습니다.</td></tr>';
+    }
+
+    // --- Sub Work ---
+    function renderSubSidebar() {
+      sanitizeSelectionState();
+      const list = [{ id: 'ALL', name: '전체 보기' }, ...state.data.subCategories];
+      $('sub-sidebar-list').innerHTML = list.map(c => {
+        const cnt = state.data.subTasks.filter(t => c.id === 'ALL' || t.catId === c.id).length, act = state.selSubCat === c.id;
+        return `<button type="button" onclick="state.selSubCat=${jsArg(c.id)};renderSubSidebar();renderSubTaskTable()" class="w-full flex justify-between px-3 py-2 rounded-lg text-xs font-semibold ${act ? 'bg-emerald-600 text-white' : 'text-slate-700 hover:bg-slate-100'}"><span class="truncate">${esc(c.name)}</span><span class="text-[11px] opacity-80">${cnt}</span></button>`;
+      }).join('');
+    }
+    function renderSubTaskTable() {
+      sanitizeSelectionState();
+      const q = tval('sub-task-search').toLowerCase(), stF = val('sub-task-status');
+      $('sub-folder-title').textContent = state.selSubCat === 'ALL' ? '전체 보기' : getSubCatName(state.selSubCat);
+      let list = state.data.subTasks.filter(t => state.selSubCat === 'ALL' || t.catId === state.selSubCat);
+      if (stF !== 'ALL') list = list.filter(t => t.status === stF);
+      if (q) list = list.filter(t => (String(t.title || '') + ' ' + String(t.note || '') + ' ' + String(getSup(t.supervisorId)?.name || '') + ' ' + String(state.data.projects.find(x => x.id === t.projectId)?.name || '')).toLowerCase().includes(q));
+      list.sort((a, b) => String(b.reqDate || '').localeCompare(String(a.reqDate || '')));
+      $('sub-folder-count').textContent = `${list.length}건`;
+      $('sub-task-tbody').innerHTML = list.length ? list.map(t => {
+        const s = getSup(t.supervisorId), p = state.data.projects.find(x => x.id === t.projectId);
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 whitespace-nowrap">${esc(t.reqDate || '-')}</td><td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${esc(t.compDate || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold text-[11px]">${esc(getSubCatName(t.catId))}</span></td><td class="py-2.5 px-3 text-slate-600 truncate max-w-[180px]">${esc(p ? p.name : '공통/본사')}</td><td class="py-2.5 px-3 font-semibold">${esc(t.title)}</td><td class="py-2.5 px-3 whitespace-nowrap">${s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="font-bold text-emerald-700 hover:underline">${esc(s.name)}</button>` : '<span class="text-slate-400">미지정</span>'}</td><td class="py-2.5 px-3 text-center">${statusBadge(t.status)}</td><td class="py-2.5 px-3 text-slate-600">${esc(t.note || '-')}</td></tr>`;
+      }).join('') : '<tr><td colspan="8" class="py-10 text-center text-slate-400">조회된 서브업무가 없습니다.</td></tr>';
+    }
+
+    // --- Bidding Work ---
+    function updateBidFilters() {
+      const regs = Array.from(new Set(state.data.bids.map(b => b.region).filter(Boolean))).sort();
+      const bldgs = Array.from(new Set(state.data.bids.map(b => b.bldgType).filter(Boolean))).sort();
+      const pr = val('bid-filter-region'), pb = val('bid-filter-bldg');
+      $('bid-filter-region').innerHTML = optsHtml(regs, x => x, x => x, '<option value="ALL">지역: 전체</option>');
+      $('bid-filter-bldg').innerHTML = optsHtml(bldgs, x => x, x => x, '<option value="ALL">건축물 종류: 전체</option>');
+      $('bid-filter-region').value = regs.includes(pr) ? pr : 'ALL';
+      $('bid-filter-bldg').value = bldgs.includes(pb) ? pb : 'ALL';
+    }
+    function switchBidTab(tab) {
+      state.bidTab = tab;
+      $('bid-cnt-proposal').textContent = state.data.bids.filter(b => b.bidType === 'proposal').length;
+      $('bid-cnt-no_proposal').textContent = state.data.bids.filter(b => b.bidType === 'no_proposal').length;
+      setTabClasses(['bid-subtab-proposal', 'bid-subtab-no_proposal'], `bid-subtab-${tab}`,
+        'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-white text-emerald-700 shadow-sm',
+        'px-3.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900');
+      renderBidList();
+    }
+    function renderBidList() {
+      const q = tval('bid-search').toLowerCase(), rf = val('bid-filter-region'), bf = val('bid-filter-bldg'), ivf = val('bid-filter-intv'), resf = val('bid-filter-res');
+      let list = state.data.bids.filter(b => b.bidType === state.bidTab);
+      if (rf !== 'ALL') list = list.filter(b => b.region === rf);
+      if (bf !== 'ALL') list = list.filter(b => b.bldgType === bf);
+      if (resf !== 'ALL') list = list.filter(b => b.result === resf);
+      if (ivf === 'YES') list = list.filter(b => b.interviewMethod === '대면면접' || b.interviewMethod === '면접 실시');
+      if (ivf === 'NO') list = list.filter(b => b.interviewMethod === '서면' || b.interviewMethod === '면접 미실시');
+      if (q) list = list.filter(b => (String(b.name || '') + ' ' + String(b.client || '') + ' ' + String(b.note || '') + ' ' + (b.interviewQAs || []).map(x => `${x.q || ''} ${x.a || ''}`).join(' ')).toLowerCase().includes(q));
+      $('bid-res-cnt').textContent = `조회 ${list.length}건`;
+      $('bid-list-container').innerHTML = list.length ? list.map(b => {
+        const hasIntv = b.interviewMethod === '대면면접' || b.interviewMethod === '면접 실시', subD = calcDDay(b.submitDate), intD = calcDDay(b.interviewDate);
+        const lead = getSup(b.leadSupId), flds = (b.fieldSupIds || []).map(getSup).filter(Boolean), qas = b.interviewQAs || [], qaOpen = !!state.expBidQAs[b.id];
+        return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">${esc(b.region)}</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">${esc(b.bldgType)}</span>
+                <span class="px-2 py-0.5 rounded ${hasIntv ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'} font-bold">${esc(b.interviewMethod)}</span>
+                ${subD ? `<span class="px-2 py-0.5 rounded font-bold ${subD.cls}">제출 ${subD.text}</span>` : ''}${hasIntv && intD ? `<span class="px-2 py-0.5 rounded font-bold ${intD.cls}">면접 ${intD.text}</span>` : ''}
+              </div>
+              <h3 class="text-sm font-bold text-slate-900">${esc(b.name)}</h3>
+              <div class="text-xs text-slate-600">발주청: <strong>${esc(b.client)}</strong> · 금액: <strong>${fmtWon(b.amount)}</strong> · 기간: ${esc(b.period)}${b.submitDate ? ` · 제출기한: ${esc(b.submitDate)}` : ''}</div>
+            </div>
+            <span class="px-2.5 py-1 text-xs font-bold rounded-lg border shrink-0 ${resStyle(b.result)}">${esc(b.result || '진행중')}</span>
+          </div>
+          ${b.bidType === 'proposal' ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"><div><div class="font-bold text-slate-700 mb-0.5">질의회신 (기한: ${esc(b.qaDeadline || '-')} / 회신: ${esc(b.qaReplyDate || '-')})</div><div class="text-slate-600 whitespace-pre-line">${esc(b.qaContent || '-')}</div>${(b.officialName || b.officialPhone) ? `<div class="mt-1 text-[11px] text-slate-500">담당: ${esc(b.officialName)} ${b.officialPhone ? `<button type="button" onclick="copyText(${jsArg(b.officialPhone)},'공무원 연락처')" class="text-emerald-700 font-semibold hover:underline">${esc(b.officialPhone)}</button>` : ''}</div>` : ''}</div><div><div class="font-bold text-slate-700 mb-0.5">작성 제한사항</div><div class="text-slate-600 whitespace-pre-line">${esc(b.restrictions || '-')}</div></div></div>` : ''}
+          ${hasIntv ? `<div class="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-3"><span><strong>면접 연습일:</strong> ${esc(b.practiceDate || '-')}</span><span><strong>면접 시행일:</strong> ${esc(b.interviewDate || '-')}</span></div>
+              <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${b.docDelivered ? 'bg-white border-emerald-300 text-emerald-700' : 'bg-white border-slate-200 text-slate-500'}">${b.docDelivered ? '✓ 서류전달 완료' : '서류 미전달'}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2"><span class="font-bold text-slate-600">책임:</span>${lead ? `<button type="button" onclick="openDrawer(${jsArg(lead.id)})" class="px-2 py-0.5 rounded bg-slate-900 text-white font-semibold text-[11px] hover:opacity-85">${esc(lead.name)} (${esc(lead.field)})</button>` : '<span class="text-slate-400">미배정</span>'}<span class="font-bold text-slate-600 ml-2">분야:</span>${flds.map(f => `<button type="button" onclick="openDrawer(${jsArg(f.id)})" class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-semibold text-[11px] hover:bg-sky-200">${esc(f.name)} (${esc(f.field)})</button>`).join('') || '<span class="text-slate-400">미배정</span>'}</div>
+            <div class="pt-2 border-t border-emerald-200/70 space-y-2">
+              <button type="button" onclick="state.expBidQAs[${jsArg(b.id)}]=!state.expBidQAs[${jsArg(b.id)}];renderBidList()" class="font-bold text-emerald-900 hover:underline">${qaOpen ? '▾' : '▸'} 면접 질의응답 (Q&A ${qas.length}건)</button>
+              ${qaOpen ? `<div class="space-y-2">${qas.map((qa, i) => `<div class="p-2.5 bg-white rounded-lg border border-emerald-100 space-y-1"><div class="font-bold text-emerald-800 text-[11px]">Q${i + 1}. ${esc(qa.q || '-')}</div><div class="text-slate-700 whitespace-pre-line">A${i + 1}. ${esc(qa.a || '-')}</div></div>`).join('') || '<div class="text-slate-400 text-[11px]">등록된 질의응답이 없습니다.</div>'}</div>` : ''}
+            </div>
+          </div>` : ''}
+          ${b.note ? `<div class="text-xs bg-slate-50 px-3 py-2 rounded-lg border border-slate-100 text-slate-700"><span class="font-bold text-slate-500 mr-1.5">비고:</span>${esc(b.note)}</div>` : ''}
+        </div>`;
+      }).join('') : '<div class="py-16 text-center text-xs text-slate-400">조회된 입찰 건이 없습니다.</div>';
+    }
+
+    // --- Supervisor DB & Deployment ---
+    const updateSupStats = () => { $('sup-header-stats').textContent = `감리인 ${state.data.supervisors.length}명 · 배치현장 ${state.data.deploymentSites.length}곳 · 철수/예정 ${state.data.withdrawals.length}건`; };
+    function switchSupSubTab(tab) {
+      state.supSubTab = tab; updateSupStats();
+      ['list', 'deploy'].forEach(t => $(`sup-panel-${t}`).classList.toggle('hidden', t !== tab));
+      setTabClasses(['sup-tab-list', 'sup-tab-deploy'], `sup-tab-${tab}`,
+        'pb-2.5 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700 transition-colors',
+        'pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors');
+      if (tab === 'list') renderSupList(); else switchDeployMode(state.deployMode);
+    }
+    function renderSupList() {
+      const q = tval('sup-search').toLowerCase(), rf = val('sup-role-filter');
+      const list = state.data.supervisors.filter(s => (rf === 'ALL' || s.role === rf) && (!q || (String(s.name || '') + ' ' + String(s.field || '') + ' ' + String(s.site || '') + ' ' + String(s.phone || '') + ' ' + String(s.email || '')).toLowerCase().includes(q)));
+      $('sup-list-tbody').innerHTML = list.length ? list.map(s => {
+        const rc = s.role === '책임감리' ? 'bg-slate-900 text-white' : (s.role === '비상주 감리' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200');
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 whitespace-nowrap"><button type="button" onclick="openDrawer(${jsArg(s.id)})" class="font-bold text-emerald-700 hover:underline">${esc(s.name)}</button></td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[11px] font-semibold ${rc}">${esc(s.role)}</span></td><td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${esc(s.rank || '-')}</td><td class="py-2.5 px-3 font-medium whitespace-nowrap">${esc(s.field)}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${esc(s.status || '-')}</span></td><td class="py-2.5 px-3 text-slate-600">${esc(s.site || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap">${s.phone ? `<button type="button" onclick="copyText(${jsArg(s.phone)},'전화번호')" class="hover:text-emerald-700 font-medium">${esc(s.phone)}</button>` : '-'}</td><td class="py-2.5 px-3 whitespace-nowrap">${s.email ? `<button type="button" onclick="copyText(${jsArg(s.email)},'이메일')" class="text-slate-600 hover:text-emerald-700">${esc(s.email)}</button>` : '-'}</td></tr>`;
+      }).join('') : '<tr><td colspan="8" class="py-10 text-center text-slate-400">조회된 감리인이 없습니다.</td></tr>';
+    }
+    function renderDeployKPIs() {
+      const sites = state.data.deploymentSites;
+      const res = sites.reduce((a, d) => a + (d.residents || []).filter(r => getSup(r.supId)).length, 0);
+      const nonRes = sites.reduce((a, d) => a + (d.nonResidents || []).filter(nr => getSup(nr.supId)).length, 0);
+      const cards = [['배치 관리 현장', `${sites.length}개소`, ''], ['유효 상주 배치인원', `${res}명`, 'text-indigo-700'], ['유효 비상주 배치건수', `${nonRes}건`, 'text-emerald-700'], ['철수·배치예정', `${state.data.withdrawals.length}건`, 'text-amber-700']];
+      $('deploy-kpi-strip').innerHTML = cards.map(([l, v, c]) => `<div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm"><div class="text-[11px] text-slate-500">${l}</div><div class="text-lg font-bold mt-0.5 ${c}">${v}</div></div>`).join('');
+    }
+    function switchDeployMode(mode) {
+      state.deployMode = mode; const isS = mode === 'sites';
+      setTabClasses(['deploy-btn-sites', 'deploy-btn-withdraw'], isS ? 'deploy-btn-sites' : 'deploy-btn-withdraw',
+        'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-emerald-700 shadow-sm',
+        'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900');
+      $('deploy-sites-bar').classList.toggle('hidden', !isS); $('deploy-sites-wrap').classList.toggle('hidden', !isS);
+      $('deploy-wd-bar').classList.toggle('hidden', isS); $('deploy-wd-wrap').classList.toggle('hidden', isS);
+      renderDeployKPIs(); isS ? renderDeploySites() : renderDeployWithdraw();
+    }
+    function renderDeploySites() {
+      const q = tval('ds-search').toLowerCase(), cat = val('ds-cat'), st = val('ds-status');
+      const list = state.data.deploymentSites.filter(d => (cat === 'ALL' || d.category === cat) && (st === 'ALL' || d.status === st) && (!q || (String(d.siteName || '') + ' ' + String(d.region || '') + ' ' + [...(d.residents || []), ...(d.nonResidents || [])].map(x => getSup(x.supId)?.name || '').join(' ')).toLowerCase().includes(q)));
+      $('deploy-sites-tbody').innerHTML = list.length ? list.map(d => `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 font-semibold text-[11px]">${esc(d.category)}</span></td><td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${esc(d.region)}</td><td class="py-2.5 px-3"><div class="font-bold text-slate-800">${esc(d.siteName)}</div><div class="text-[11px] text-slate-400">${esc(d.startDate || '-')} ~ ${esc(d.endDate || '-')}</div></td><td class="py-2.5 px-3 text-center whitespace-nowrap">${deployStatusBadge(d.status)}</td><td class="py-2.5 px-3"><div class="flex flex-wrap gap-1">${(d.residents || []).map(r => { const s = getSup(r.supId); return s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="px-2 py-0.5 rounded text-[11px] font-semibold border ${r.isLeader ? 'bg-slate-900 text-white border-slate-900' : 'bg-indigo-50 text-indigo-800 border-indigo-200'}">${r.isLeader ? '★ ' : ''}${esc(s.name)} <span class="font-normal opacity-75">(${esc(s.field)})</span></button>` : ''; }).join('') || '-'}</div></td><td class="py-2.5 px-3"><div class="flex flex-wrap gap-1">${(d.nonResidents || []).map(nr => { const s = getSup(nr.supId); return s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold hover:bg-emerald-100">${esc(s.name)} <span class="font-normal opacity-75">(${esc(s.field)})</span></button>` : ''; }).join('') || '-'}</div></td></tr>`).join('') : '<tr><td colspan="6" class="py-10 text-center text-slate-400">조회된 배치 현장이 없습니다.</td></tr>';
+    }
+    function renderDeployWithdraw() {
+      const q = tval('wd-search').toLowerCase(), f = val('wd-field');
+      const list = state.data.withdrawals.filter(w => (f === 'ALL' || w.field === f) && (!q || (String(w.name || '') + ' ' + String(w.fromSite || '') + ' ' + String(w.toSite || '') + ' ' + String(w.note || '')).toLowerCase().includes(q)));
+      $('deploy-wd-tbody').innerHTML = list.length ? list.map(w => {
+        const s = getSupByName(w.name), hi = String(w.toSite || '').includes('PQ') || String(w.toSite || '').includes('낙찰');
+        return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[11px]">${esc(w.field)}</span></td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${w.roleType === '책임' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-700'}">${esc(w.roleType)}</span></td><td class="py-2.5 px-3 whitespace-nowrap">${s ? `<button type="button" onclick="openDrawer(${jsArg(s.id)})" class="font-bold text-emerald-700 hover:underline">${esc(w.name)}</button>` : `<span class="font-bold">${esc(w.name)}</span>`}</td><td class="py-2.5 px-3 text-slate-600">${esc(w.qual || '-')}</td><td class="py-2.5 px-3 text-slate-500">${esc(w.residence || '-')}</td><td class="py-2.5 px-3 text-slate-700">${esc(w.fromSite || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold text-[11px]">${esc(w.withdrawType)}</span></td><td class="py-2.5 px-3 whitespace-nowrap text-slate-600">${esc(w.withdrawDate || '-')}</td><td class="py-2.5 px-3 font-semibold ${hi ? 'text-emerald-700 bg-emerald-50/50' : 'text-slate-700'}">${esc(w.toSite || '-')}</td><td class="py-2.5 px-3 whitespace-nowrap text-slate-600">${esc(w.deployPeriod || '-')}</td><td class="py-2.5 px-3 text-[11px] text-slate-600">${esc(w.note || '-')}</td></tr>`;
+      }).join('') : '<tr><td colspan="11" class="py-10 text-center text-slate-400">해당 내역이 없습니다.</td></tr>';
+    }
+
+    // =========================================================================
+    // 5. RIGHT SUPERVISOR DETAIL DRAWER (READ-ONLY)
+    // =========================================================================
+    function openDrawer(supId) {
+      const s = getSup(supId); if (!s) return;
+      state.drawerSupId = supId; state.drawerTab = 'work'; state.drawerWorkFilter = 'ALL';
+      $('drawer-header').innerHTML = `<div class="flex items-start justify-between gap-3"><div><div class="flex flex-wrap items-center gap-1.5"><h3 class="text-base font-bold text-slate-900">${esc(s.name)}</h3><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-slate-900 text-white">${esc(s.role)}</span><span class="px-2 py-0.5 text-[11px] font-medium rounded bg-slate-200 text-slate-700">${esc(s.field)} · ${esc(s.rank || '')}</span></div><div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">${s.phone ? `<button type="button" onclick="copyText(${jsArg(s.phone)},'전화번호')" class="hover:text-emerald-700 font-medium">📞 ${esc(s.phone)}</button>` : ''}${s.email ? `<button type="button" onclick="copyText(${jsArg(s.email)},'이메일')" class="hover:text-emerald-700 font-medium">✉️ ${esc(s.email)}</button>` : ''}</div><div class="mt-1.5 text-[11px] text-slate-500"><strong>상태/현장:</strong> ${esc(s.status || '-')} · ${esc(s.site || '-')}</div></div><button type="button" onclick="closeDrawer()" class="px-2 py-1 text-slate-400 hover:text-slate-700 font-bold">✕</button></div>`;
+      $('drawer-backdrop').classList.remove('hidden'); $('sup-drawer').classList.remove('translate-x-full');
+      switchDrawerTab('work');
+    }
+    function closeDrawer() { $('sup-drawer').classList.add('translate-x-full'); $('drawer-backdrop').classList.add('hidden'); state.drawerSupId = null; }
+    function syncOpenDrawer() {
+      const dr = $('sup-drawer'); if (!dr || dr.classList.contains('translate-x-full') || !state.drawerSupId) return;
+      const t = state.drawerTab, f = state.drawerWorkFilter;
+      if (!getSup(state.drawerSupId)) { closeDrawer(); showToast('조회 중이던 감리인이 삭제되어 상세 패널을 닫았습니다.'); return; }
+      openDrawer(state.drawerSupId); state.drawerWorkFilter = f; switchDrawerTab(t);
+    }
+    function switchDrawerTab(tab) {
+      state.drawerTab = tab;
+      setTabClasses(['dtab-work', 'dtab-bid', 'dtab-deploy'], `dtab-${tab}`,
+        'pb-2.5 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700',
+        'pb-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800');
+      renderDrawerBody();
+    }
+    function renderDrawerBody() {
+      const s = getSup(state.drawerSupId); if (!s) return;
+      const subbar = $('drawer-subbar'), body = $('drawer-body');
+      if (state.drawerTab === 'work') {
+        const leadPids = state.data.projects.filter(p => (p.supervisors?.lead || []).includes(s.id)).map(p => p.id);
+        const isLeader = s.role === '책임감리' || leadPids.length > 0, items = [];
+        const pushIt = (kind, cat, t) => {
+          const isSelf = t.supervisorId === s.id, isSub = !isSelf && isLeader && t.projectId && leadPids.includes(t.projectId);
+          if (!isSelf && !isSub) return;
+          const p = state.data.projects.find(x => x.id === t.projectId), o = getSup(t.supervisorId);
+          items.push({ kind, cat, proj: p ? p.name : '공통', date: t.reqDate, title: t.title, status: t.status, isSub, orig: o ? `${o.name}(${o.field})` : '미지정' });
+        };
+        state.data.mainTasks.forEach(t => pushIt('메인', getFolderName(t.folderKey), t));
+        state.data.subTasks.forEach(t => pushIt('서브', getSubCatName(t.catId), t));
+        const filtered = (state.drawerWorkFilter === 'SELF' ? items.filter(x => !x.isSub) : (state.drawerWorkFilter === 'SUB' ? items.filter(x => x.isSub) : items)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        subbar.innerHTML = isLeader
+          ? `<span class="text-[11px] font-bold text-amber-800">★ 책임감리 통합 조회 (${filtered.length}건)</span><div class="flex gap-1">${[['ALL', '전체 보기', 'bg-emerald-600'], ['SELF', '본인 업무만', 'bg-emerald-600'], ['SUB', '하위감리 업무만', 'bg-amber-500']].map(([k, l, c]) => `<button type="button" onclick="state.drawerWorkFilter='${k}';renderDrawerBody()" class="px-2 py-0.5 text-[11px] rounded ${state.drawerWorkFilter === k ? c + ' text-white font-bold' : 'bg-white border text-slate-600'}">${l}</button>`).join('')}</div>`
+          : `<span class="text-[11px] font-semibold text-slate-600">처리 업무 현황 (${filtered.length}건)</span>`;
+        body.innerHTML = filtered.length ? filtered.map(it => `<div class="p-3.5 rounded-xl border ${it.isSub ? 'bg-amber-50 border-amber-200 border-l-4 border-l-amber-400' : 'bg-white border-slate-200'} shadow-sm space-y-1.5"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 text-[10px] font-bold rounded ${it.kind === '메인' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-700'}">${esc(it.kind)} · ${esc(it.cat)}</span><span class="text-[11px] text-slate-500">${esc(it.date || '-')}</span></div>${statusBadge(it.status)}</div><div class="text-xs font-bold text-slate-900">${esc(it.title)}</div><div class="flex items-center justify-between gap-2 text-[11px] text-slate-500"><span class="truncate max-w-[260px]">${esc(it.proj)}</span>${it.isSub ? `<span class="px-2 py-0.5 rounded bg-amber-200/80 text-amber-900 font-bold text-[10px] shrink-0">[하위감리 처리 - ${esc(it.orig)}]</span>` : ''}</div></div>`).join('') : '<div class="py-10 text-center text-xs text-slate-400">조회된 처리 업무가 없습니다.</div>';
+      } else if (state.drawerTab === 'bid') {
+        const myBids = state.data.bids.filter(b => b.leadSupId === s.id || (b.fieldSupIds || []).includes(s.id));
+        subbar.innerHTML = `<span class="text-[11px] font-semibold text-slate-600">입찰 면접 참여 이력 (${myBids.length}건)</span>`;
+        body.innerHTML = myBids.length ? myBids.map(b => `<div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1.5"><div class="flex items-center justify-between"><span class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800">${b.leadSupId === s.id ? '책임감리' : '분야별 감리'} · ${esc(b.interviewMethod)}</span><span class="px-2 py-0.5 text-[10px] font-bold rounded border ${resStyle(b.result)}">${esc(b.result)}</span></div><div class="text-xs font-bold text-slate-900">${esc(b.name)}</div><div class="text-[11px] text-slate-600">발주청: ${esc(b.client)} · 연습일: ${esc(b.practiceDate || '-')} · 면접일: ${esc(b.interviewDate || '-')}</div><div class="text-[11px] text-emerald-700 font-semibold">등록된 면접 Q&A: ${(b.interviewQAs || []).length}건</div></div>`).join('') : '<div class="py-10 text-center text-xs text-slate-400">참여한 입찰 면접 이력이 없습니다.</div>';
+      } else {
+        const mySites = state.data.deploymentSites.filter(d => (d.residents || []).some(r => r.supId === s.id) || (d.nonResidents || []).some(nr => nr.supId === s.id));
+        const myWds = state.data.withdrawals.filter(w => w.name === s.name);
+        subbar.innerHTML = `<span class="text-[11px] font-semibold text-slate-600">현재 배치 ${mySites.length}곳 · 철수/예정 ${myWds.length}건</span>`;
+        body.innerHTML = `<div class="space-y-2"><h4 class="text-xs font-bold text-slate-700">현재 배치 현장</h4>${mySites.length ? mySites.map(d => { const isRes = (d.residents || []).some(r => r.supId === s.id); return `<div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1"><div class="flex justify-between"><span class="text-[10px] font-bold px-2 py-0.5 rounded ${isRes ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'}">${isRes ? '상주 배치' : '비상주 배치'}</span>${deployStatusBadge(d.status)}</div><div class="text-xs font-bold text-slate-900">${esc(d.siteName)}</div><div class="text-[11px] text-slate-500">${esc(d.region)} · ${esc(d.startDate || '-')} ~ ${esc(d.endDate || '-')}</div></div>`; }).join('') : '<div class="p-3 bg-white rounded-lg border text-xs text-slate-400">배치된 현장이 없습니다.</div>'}</div><div class="space-y-2 pt-2"><h4 class="text-xs font-bold text-slate-700">철수 및 배치예정 일정</h4>${myWds.length ? myWds.map(w => `<div class="p-3 bg-amber-50/70 rounded-xl border border-amber-200 space-y-1 text-xs"><div class="flex justify-between"><span class="font-bold text-amber-900">${esc(w.withdrawType)} (${esc(w.withdrawDate || '-')})</span><span class="text-[11px] text-slate-600">${esc(w.deployPeriod || '')}</span></div><div><strong>철수현장:</strong> ${esc(w.fromSite || '-')}</div><div class="text-emerald-700 font-semibold"><strong>투입예정:</strong> ${esc(w.toSite || '-')}</div>${w.note ? `<div class="text-[11px] text-slate-600">비고: ${esc(w.note)}</div>` : ''}</div>`).join('') : '<div class="p-3 bg-white rounded-lg border text-xs text-slate-400">등록된 철수/배치예정 내역이 없습니다.</div>'}</div>`;
+      }
+    }
+
+    // =========================================================================
+    // 5-B. READ-ONLY EXCEL REPORT EXPORT (0-WRITE · FORMULA-SAFE)
+    // =========================================================================
+    const ViewerExcelExport = {
+      safeCell(v) {
+        if (v === null || v === undefined) return '';
+        if (typeof v === 'number') return Number.isFinite(v) ? v : '';
+        if (typeof v === 'boolean') return v ? 'Y' : 'N';
+        const s = String(v);
+        return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+      },
+      maskPhone(raw, on) {
+        const s = String(raw || '').trim();
+        if (!on || !s) return s;
+        const d = s.replace(/\D/g, '');
+        if (d.length === 11) return `${d.slice(0, 3)}-****-${d.slice(7)}`;
+        if (d.length === 10) return `${d.slice(0, 3)}-***-${d.slice(6)}`;
+        if (d.length === 9) return `${d.slice(0, 2)}-***-${d.slice(5)}`;
+        return s.replace(/\d(?=\d{4})/g, '*');
+      },
+      maskEmail(raw, on) {
+        const s = String(raw || '').trim();
+        if (!on || !s || !s.includes('@')) return s;
+        const [local, domain] = s.split('@');
+        return `${local.slice(0, Math.min(2, local.length))}***@${domain}`;
+      },
+      todayStr() {
+        const n = new Date();
+        return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+      },
+      makeSheet(headers, rows) {
+        const aoa = [headers, ...rows.map(r => r.map(this.safeCell))];
+        const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = headers.map((h, ci) => {
+          let maxW = [...String(h)].reduce((acc, ch) => acc + (ch.charCodeAt(0) > 127 ? 2 : 1), 0);
+          for (let ri = 0; ri < Math.min(rows.length, 200); ri++) {
+            const cell = String(aoa[ri + 1]?.[ci] ?? '');
+            const w = [...cell].reduce((acc, ch) => acc + (ch.charCodeAt(0) > 127 ? 2 : 1), 0);
+            if (w > maxW) maxW = w;
+          }
+          return { wch: Math.min(42, Math.max(10, maxW + 3)) };
+        });
+        return ws;
+      },
+      exportReport() {
+        if (typeof window.XLSX === 'undefined' || !window.XLSX.utils) {
+          return showToast('SheetJS 라이브러리가 로드되지 않았습니다. 네트워크 상태를 확인해 주세요.');
+        }
+        try {
+          const d = state.data, m = !!$('viewer-opt-mask-pii')?.checked;
+          const supMap = new Map((d.supervisors || []).map(s => [s.id, s.name || s.id]));
+          const projMap = new Map((d.projects || []).map(p => [p.id, p.name || p.id]));
+          const catMap = new Map((d.subCategories || []).map(c => [c.id, c.name || c.id]));
+          const supNm = id => supMap.get(id) || '';
+          const supNms = arr => (Array.isArray(arr) ? arr : []).map(supNm).filter(Boolean).join(', ');
+
+          const wb = window.XLSX.utils.book_new();
+          const sheets = [
+            ['1_감리인DB', ['ID', '성명', '역할', '직급', '분야', '상태', '소속현장', '전화번호', '이메일'],
+              (d.supervisors || []).map(s => [s.id, s.name, s.role, s.rank, s.field, s.status, s.site, this.maskPhone(s.phone, m), this.maskEmail(s.email, m)])],
+            ['2_인원배치현황', ['ID', '구분', '지역', '현장명', '착수일', '종료일', '현장상태', '상주단장', '상주감리원', '비상주감리원'],
+              (d.deploymentSites || []).map(ds => [ds.id, ds.category, ds.region, ds.siteName, ds.startDate, ds.endDate, ds.status, (ds.residents || []).filter(r => r.isLeader).map(r => supNm(r.supId)).filter(Boolean).join(', '), (ds.residents || []).filter(r => !r.isLeader).map(r => supNm(r.supId)).filter(Boolean).join(', '), (ds.nonResidents || []).map(nr => supNm(nr.supId)).filter(Boolean).join(', ')])],
+            ['2_철수예정현황', ['ID', '분야', '직무구분', '성명', '자격/등급', '거주지', '철수현장', '철수유형', '철수일', '투입예정현장', '배치기간', '비고'],
+              (d.withdrawals || []).map(w => [w.id, w.field, w.roleType, w.name, w.qual, w.residence, w.fromSite, w.withdrawType, w.withdrawDate, w.toSite, w.deployPeriod, w.note])],
+            ['3_용역관리', ['ID', '용역명', '발주처', '용역비', '착수일', '준공일', '예비준공여부', '진행상태', '착수연도', '공종', '책임감리', '분야별감리', '비상주감리'],
+              (d.projects || []).map(p => [p.id, p.name, p.client, Number(p.cost) || 0, p.startDate, p.endDate, !!p.hasPreCompletion, p.projectStatus, p.startYear, p.workType, supNms(p.supervisors?.lead), supNms(p.supervisors?.field), supNms(p.supervisors?.nonResident)])],
+            ['3_주요업무(기성준공)', ['ID', '용역명(참조)', '업무구분', '요청일', '완료일', '업무제목', '담당감리인', '상태', '메모'],
+              (d.mainTasks || []).map(t => [t.id, projMap.get(t.projectId) || '', getFolderName(t.folderKey), t.reqDate, t.compDate, t.title, supNm(t.supervisorId), t.status, t.memo])],
+            ['4_입찰공고현황', ['ID', '입찰유형', '발주처', '지역', '건축물유형', '공고명', '예정금액', '용역기간', '제출일', '평가방식', '질의마감일', '질의회신일', '질의내용', '담당자명', '담당자연락처', '제한사항', '서류제출완료', '결과', '비고'],
+              (d.bids || []).map(x => [x.id, x.bidType === 'proposal' ? '제안서 작성' : '제안서 미작성', x.client, x.region, x.bldgType, x.name, Number(x.amount) || 0, x.period, x.submitDate, x.interviewMethod, x.qaDeadline, x.qaReplyDate, x.qaContent, x.officialName, this.maskPhone(x.officialPhone, m), x.restrictions, !!x.docDelivered, x.result, x.note])],
+            ['5_PQ면접일정', ['ID', '공고명', '발주처', '평가방식', '연습일', '면접일', '책임감리(참여)', '분야별감리(참여)', '서류제출완료', '결과'],
+              (d.bids || []).map(x => [x.id, x.name, x.client, x.interviewMethod, x.practiceDate, x.interviewDate, supNm(x.leadSupId), supNms(x.fieldSupIds), !!x.docDelivered, x.result])],
+            ['6_기타업무', ['ID', '카테고리', '연결용역명', '요청일', '완료일', '업무제목', '담당감리인', '상태', '비고'],
+              (d.subTasks || []).map(st => [st.id, catMap.get(st.catId) || st.catId || '', projMap.get(st.projectId) || '', st.reqDate, st.compDate, st.title, supNm(st.supervisorId), st.status, st.note])]
+          ];
+          sheets.forEach(([name, hdrs, rows]) => window.XLSX.utils.book_append_sheet(wb, this.makeSheet(hdrs, rows), name.slice(0, 31)));
+          const fname = `감리지원_조회보고서_${this.todayStr()}${m ? '_PII마스킹' : ''}.xlsx`;
+          window.XLSX.writeFile(wb, fname);
+          showToast(`보고용 엑셀 다운로드 완료 (${m ? 'PII 마스킹 적용' : '원본'})`);
+        } catch (err) {
+          showToast('엑셀 보고서 생성 중 오류가 발생했습니다.');
+        }
+      }
+    };
+
+    // =========================================================================
+    // 6. DRAG-AND-DROP JSON, REALTIME SYNC (DEBOUNCED), ESC & BOOTSTRAP
+    // =========================================================================
+    function hideDropOverlay() {
+      state.dragDepth = 0;
+      $('json-drop-overlay')?.classList.add('hidden');
+    }
+    window.addEventListener('dragenter', e => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault(); state.dragDepth++; $('json-drop-overlay').classList.remove('hidden');
+    });
+    window.addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+    window.addEventListener('dragleave', e => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      if (!e.relatedTarget) { hideDropOverlay(); return; }
+      state.dragDepth = Math.max(0, state.dragDepth - 1);
+      if (state.dragDepth === 0) hideDropOverlay();
+    });
+    window.addEventListener('dragend', hideDropOverlay);
+    window.addEventListener('blur', hideDropOverlay);
+    window.addEventListener('drop', e => {
+      if (!e.dataTransfer?.files?.length) { hideDropOverlay(); return; }
+      e.preventDefault(); hideDropOverlay();
+      processJSONFile(e.dataTransfer.files[0]);
+    });
+
+    window.addEventListener('storage', e => {
+      if (e.key === STORAGE_KEY && (state.sourceMode === 'live' || state.sourceMode === 'seed')) {
+        clearTimeout(state.syncTimer);
+        state.syncTimer = setTimeout(() => {
+          loadLiveStorage();
+          const now = Date.now();
+          if (now - state.lastSyncToastAt > 2000) {
+            state.lastSyncToastAt = now;
+            showToast('실시간 데이터가 업데이트되었습니다.');
+          }
+        }, 120);
+      }
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (!$('json-drop-overlay')?.classList.contains('hidden')) { hideDropOverlay(); return; }
+      if (state.drawerSupId) closeDrawer();
+    });
+
+    window.onload = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const rawDataParam = params.get('data');
+        const remoteUrl = resolveSafeRemoteUrl(rawDataParam);
+        if (remoteUrl) {
+          loadRemoteJSON(remoteUrl);
+        } else {
+          loadLiveStorage();
+          if (rawDataParam) showToast('보안 정책상 웹 호스팅(http/https) 동일 출처 .json만 자동 로드됩니다.');
+        }
+      } catch (err) {
+        console.error('Viewer init error:', err);
+        showToast('조회 페이지 초기화 중 오류가 발생했습니다.');
+      }
+    };
+  </script>
+</body>
+</html>

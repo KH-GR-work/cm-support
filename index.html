@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>감리지원 업무관리 시스템 포털 v4.6 | GitHub Pages Launcher</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body { font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #0f172a; color: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-100">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="border-b border-slate-800 bg-slate-950/90 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center font-black text-xs shadow-inner shrink-0">CM</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">감리지원 업무관리 시스템</h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 shrink-0">v4.6 포털</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">3원화 전용 페이지 안전 런처 · 엑셀 5종 양방향 연동 · 배포 환경 실시간 사전 점검</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="renderPortal(true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">🔄 재점검</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN ==================== -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-7">
+
+    <!-- 3-Page Launcher Cards -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold text-slate-200">🚀 전용 페이지 바로가기 (단일 스키마 v4.2 연동)</h2>
+        <span id="env-proto-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">환경 확인중</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- 1. Admin & Debug -->
+        <a href="./cm_admin_debug.html" class="group rounded-2xl bg-slate-950/80 border border-amber-500/30 hover:border-amber-400 p-5 flex flex-col justify-between gap-4 transition shadow-lg">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-black">1. 관리·디버깅</span>
+              <span class="text-xs text-slate-500 group-hover:text-amber-300 transition">열기 →</span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-amber-200 transition">관리·디버깅 전용 콘솔</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">엑셀 5종 양방향 파싱·Dry-Run 업로드·표준 내보내기, 실운영/샌드박스 분리, 자동 롤백 스냅샷, 무결성 진단·복구, 자동 QA 12종을 담당합니다.</p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 text-[11px] mono text-slate-500 truncate">./cm_admin_debug.html</div>
+        </a>
+
+        <!-- 2. Work Input -->
+        <a href="./cm_work_input.html" class="group rounded-2xl bg-slate-950/80 border border-indigo-500/40 hover:border-indigo-400 p-5 flex flex-col justify-between gap-4 transition shadow-lg">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-black">2. 업무 입력·수정</span>
+              <span class="text-xs text-slate-500 group-hover:text-indigo-300 transition">열기 →</span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-indigo-200 transition">실무 데이터 입력 워크스페이스</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">메인(3단 폴더 드래그·예비준공), 서브, 입찰(Q&A), 감리인 DB·배치현황 입력/수정 및 상단 되돌리기·공유 JSON 내보내기를 제공합니다.</p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 text-[11px] mono text-slate-500 truncate">./cm_work_input.html</div>
+        </a>
+
+        <!-- 3. Read-Only Viewer -->
+        <a href="./cm_readonly_viewer.html" class="group rounded-2xl bg-slate-950/80 border border-emerald-500/35 hover:border-emerald-400 p-5 flex flex-col justify-between gap-4 transition shadow-lg">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-black">3. 조회 전용 (공유)</span>
+              <span class="text-xs text-slate-500 group-hover:text-emerald-300 transition">열기 →</span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-emerald-200 transition">타인 공유용 열람 대시보드</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">0-Write 읽기 전용 조회 화면입니다. PII 마스킹 보고용 엑셀(.xlsx) 다운로드, 공유 JSON 드래그&드롭 및 <span class="mono">?data=./shared.json</span> 열람을 지원합니다.</p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 text-[11px] mono text-slate-500 truncate">./cm_readonly_viewer.html</div>
+        </a>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
+        <span id="file-check-msg">GitHub Pages 또는 동일 폴더에 4개 HTML을 함께 배치하면 실시간 연동됩니다.</span>
+        <button type="button" onclick="checkSiblingFiles()" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">🔗 하위 파일 배치 확인</button>
+      </div>
+    </section>
+
+    <!-- Live Browser Preflight Diagnostics -->
+    <section class="rounded-2xl bg-slate-950/70 border border-slate-800 p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-white">🛡️ 배포 · 보안 · 저장소 사전 점검 (Preflight)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">현재 브라우저의 실행 출처, localStorage 상태, 저장 용량, 강화된 개인 연락처/이메일 패턴을 읽기 전용으로 점검합니다.</p>
+        </div>
+        <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold">0-Write 진단 모드</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div id="env-sync-card" class="p-3.5 rounded-xl border bg-slate-900 border-slate-800 space-y-1">
+          <div class="text-[11px] text-slate-400">실시간 탭 동기화</div>
+          <div id="env-sync-val" class="font-bold text-slate-200">점검중...</div>
+          <div id="env-sync-desc" class="text-[10px] text-slate-500"></div>
+        </div>
+        <div id="env-ls-card" class="p-3.5 rounded-xl border bg-slate-900 border-slate-800 space-y-1">
+          <div class="text-[11px] text-slate-400">브라우저 저장소(localStorage)</div>
+          <div id="env-ls-val" class="font-bold text-slate-200">점검중...</div>
+          <div id="env-ls-desc" class="text-[10px] text-slate-500"></div>
+        </div>
+        <div id="env-schema-card" class="p-3.5 rounded-xl border bg-slate-900 border-slate-800 space-y-1">
+          <div class="text-[11px] text-slate-400">실운영 DB 스키마 상태</div>
+          <div id="env-schema-val" class="font-bold text-slate-200">점검중...</div>
+          <div id="env-schema-desc" class="text-[10px] text-slate-500"></div>
+        </div>
+        <div id="env-pii-card" class="p-3.5 rounded-xl border bg-slate-900 border-slate-800 space-y-1">
+          <div class="text-[11px] text-slate-400">강화 PII 보안 스캔 (연락처·이메일)</div>
+          <div id="env-pii-val" class="font-bold text-slate-200">점검중...</div>
+          <div id="env-pii-desc" class="text-[10px] text-slate-500"></div>
+        </div>
+      </div>
+
+      <!-- Current Live Data Summary & Quota Bar -->
+      <div class="pt-2 grid grid-cols-1 lg:grid-cols-3 gap-3 items-center">
+        <div id="stat-summary-strip" class="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-400">저장소 사용량 (5MB 기준)</span>
+            <span id="quota-text" class="font-bold text-slate-200">0 KB (0%)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="quota-bar" class="h-full bg-emerald-500 transition-all" style="width:2%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GitHub Security Guard Box -->
+    <section class="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-5 space-y-3 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold text-amber-200">⚠️ GitHub 무료 공개 저장소 배포 시 필수 보안 수칙</h2>
+        <button type="button" onclick="copyGitignore()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition">📋 .gitignore 복사</button>
+      </div>
+      <ul class="space-y-1.5 text-amber-100/90 list-disc pl-5 leading-relaxed">
+        <li><strong>실데이터 절대 커밋 금지:</strong> 무료 GitHub Pages 저장소는 <strong>전체 공개(Public)</strong>입니다. 실제 엑셀(<span class="mono">.xlsx/.xls</span>)과 내보낸 공유 파일(<span class="mono">*.json</span>)을 절대로 업로드하지 마세요.</li>
+        <li><strong>구버전 파일 제외:</strong> 이전 구버전 <span class="mono">cm_support_workspace.html</span>과 보고서(<span class="mono">*.md</span>)는 제외하고, 본 포털 <span class="mono">index.html</span>과 최신 HTML 3개 파일만 배포하세요.</li>
+        <li><strong>안전한 공유 절차:</strong> GitHub Pages에는 UI 4개만 배포하고, 실제 데이터가 담긴 <span class="mono">.json</span> 파일은 <strong>사내 메신저/이메일</strong>로 전달해 <span class="mono">3. 조회 전용</span> 화면에 드래그&드롭으로 열람하세요.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-800 py-4 text-center text-[11px] text-slate-500">
+    감리지원 업무관리 시스템 v4.6 (Schema v4.2) · 이 포털 페이지는 어떠한 데이터도 수정·삭제하지 않습니다.
+  </footer>
+
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // Strictly Read-Only Diagnostic Portal (Zero localStorage writes)
+    const SCHEMA_VERSION = '4.2';
+    const LIVE_KEY = 'cm_support_app_v3_2';
+    const SANDBOX_KEY = 'cm_support_app_v4_sandbox';
+    const SNAPSHOT_KEY = 'cm_support_snapshots_v4';
+    const QUOTA_LIMIT_KB = 5120;
+    const SIBLING_FILES = ['cm_admin_debug.html', 'cm_work_input.html', 'cm_readonly_viewer.html'];
+    const GITIGNORE_CONTENT = [
+      '# 실제 업무 데이터 및 개인정보 파일 절대 커밋 금지',
+      '*.xlsx',
+      '*.xls',
+      '*.csv',
+      '*.json',
+      '!*package.json',
+      '*.bak',
+      '.DS_Store',
+      'Thumbs.db',
+      '*.md'
+    ].join('\n');
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const byteKB = str => +(new Blob([str || '']).size / 1024).toFixed(1);
+
+    function showToast(msg) {
+      const box = $('toast-box'); if (!box) return;
+      const el = document.createElement('div');
+      el.className = 'bg-slate-800 text-white border border-slate-600 text-xs font-medium px-4 py-2.5 rounded-xl shadow-xl pointer-events-auto transition-opacity';
+      el.textContent = msg; box.appendChild(el);
+      setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); }, 2300);
+    }
+
+    function copyGitignore() {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = GITIGNORE_CONTENT; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+        showToast('.gitignore 보안 템플릿이 복사되었습니다.');
+      } catch (e) { showToast('복사에 실패했습니다.'); }
+    }
+
+    // Enhanced PII Detection (catches hyphenless mobile numbers, bids officialPhone, non-dummy emails)
+    function isRealPhone(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length < 9 || digits.length > 11) return false;
+      if (/^(01\d|070)0000\d{4}$/.test(digits)) return false;
+      if (/^0\d{1,2}000\d{4}$/.test(digits)) return false;
+      return true;
+    }
+    function isRealEmail(raw) {
+      const s = String(raw || '').trim().toLowerCase();
+      if (!s || !s.includes('@')) return false;
+      return !/@(example|test|sample)\.(com|org|net)$/.test(s);
+    }
+
+    function setCard(prefix, tone, val, desc) {
+      const cls = {
+        ok: ['bg-emerald-950/35 border-emerald-500/35', 'text-emerald-300'],
+        warn: ['bg-amber-950/35 border-amber-500/40', 'text-amber-300'],
+        err: ['bg-rose-950/40 border-rose-500/40', 'text-rose-300'],
+        info: ['bg-slate-900 border-slate-800', 'text-sky-300']
+      }[tone] || ['bg-slate-900 border-slate-800', 'text-slate-200'];
+      $(`${prefix}-card`).className = `p-3.5 rounded-xl border ${cls[0]} space-y-1`;
+      $(`${prefix}-val`).className = `font-bold ${cls[1]}`;
+      $(`${prefix}-val`).textContent = val;
+      $(`${prefix}-desc`).textContent = desc;
+    }
+
+    function renderPortal(notify = false) {
+      const proto = window.location.protocol;
+      const isWebOrigin = proto === 'https:' || proto === 'http:';
+      $('env-proto-badge').textContent = isWebOrigin ? `🌐 ${proto.replace(':', '').toUpperCase()} 호스팅` : `📁 로컬/미리보기 (${proto.replace(':', '') || 'sandbox'})`;
+      if (isWebOrigin) {
+        setCard('env-sync', 'ok', '실시간 동기화 가능', `${window.location.host} 동일 출처로 3개 페이지 자동 연동`);
+      } else {
+        setCard('env-sync', 'warn', '로컬 격리 환경', 'file:// 환경은 공유 JSON으로 연동 · GitHub 배포 시 자동 동기화');
+      }
+
+      let lsAvailable = false, liveRaw = null, sbRaw = null, snapRaw = null;
+      try {
+        liveRaw = localStorage.getItem(LIVE_KEY);
+        sbRaw = localStorage.getItem(SANDBOX_KEY);
+        snapRaw = localStorage.getItem(SNAPSHOT_KEY);
+        lsAvailable = true;
+      } catch (e) { lsAvailable = false; }
+
+      if (lsAvailable) {
+        const totalKB = +(byteKB(liveRaw) + byteKB(sbRaw) + byteKB(snapRaw)).toFixed(1);
+        const pct = Math.min(100, Math.round((totalKB / QUOTA_LIMIT_KB) * 100));
+        setCard('env-ls', totalKB < QUOTA_LIMIT_KB * 0.7 ? 'ok' : 'warn', '정상 접근 가능', `현재 총 ${totalKB} KB 점유 (5MB 중 ${pct}%)`);
+        $('quota-text').textContent = `${totalKB} KB (${pct}%)`;
+        $('quota-bar').style.width = `${Math.max(2, pct)}%`;
+        $('quota-bar').className = `h-full transition-all ${pct >= 80 ? 'bg-rose-500' : (pct >= 60 ? 'bg-amber-400' : 'bg-emerald-500')}`;
+      } else {
+        setCard('env-ls', 'err', '저장소 차단됨', '시크릿 모드/보안 정책으로 localStorage 읽기 제한');
+        $('quota-text').textContent = '측정 불가';
+      }
+
+      let liveData = null, parseErr = false;
+      if (liveRaw) {
+        try { liveData = JSON.parse(liveRaw); } catch (e) { parseErr = true; }
+      }
+      let snapCount = 0;
+      if (snapRaw) {
+        try { const arr = JSON.parse(snapRaw); snapCount = Array.isArray(arr) ? arr.length : 0; } catch (e) {}
+      }
+
+      if (parseErr) {
+        setCard('env-schema', 'err', 'JSON 파싱 오류', '1. 관리·디버깅 콘솔에서 진단·복구가 필요합니다.');
+        setCard('env-pii', 'warn', '스캔 보류', '실운영 DB 파싱 오류로 스캔할 수 없습니다.');
+      } else if (!liveData) {
+        setCard('env-schema', 'info', '초기 샘플 대기중', '2. 업무 입력 페이지 첫 실행 시 v4.2 샘플 자동 생성');
+        setCard('env-pii', 'ok', '개인정보 0건 (안전)', '저장된 실데이터가 없습니다.');
+      } else {
+        const ver = liveData.meta?.schemaVersion || '미지정';
+        const verOk = ver === SCHEMA_VERSION && Array.isArray(liveData.projects) && Array.isArray(liveData.supervisors);
+        setCard('env-schema', verOk ? 'ok' : 'warn', verOk ? `v${ver} 일치 (정상)` : `v${ver} 점검 필요`, verOk ? '3개 전용 페이지 완전 호환 상태' : '관리 콘솔에서 저장 시 v4.2로 정규화됩니다.');
+
+        let phoneHits = 0, emailHits = 0;
+        (liveData.supervisors || []).forEach(s => {
+          if (isRealPhone(s?.phone)) phoneHits++;
+          if (isRealEmail(s?.email)) emailHits++;
+        });
+        (liveData.bids || []).forEach(b => {
+          if (isRealPhone(b?.officialPhone)) phoneHits++;
+        });
+        const totalPii = phoneHits + emailHits;
+        setCard('env-pii', totalPii === 0 ? 'ok' : 'warn',
+          totalPii === 0 ? '비식별 상태 (안전)' : `주의: 실데이터 의심 ${totalPii}건`,
+          totalPii === 0 ? '공개 저장소 배포 기준 충족' : `연락처 ${phoneHits}건 · 이메일 ${emailHits}건 (GitHub 업로드 금지)`);
+      }
+
+      const pCnt = liveData?.projects?.length ?? '-';
+      const mtCnt = liveData?.mainTasks?.length ?? '-';
+      const supCnt = liveData?.supervisors?.length ?? '-';
+      $('stat-summary-strip').innerHTML = [
+        ['등록 과업', pCnt, 'text-indigo-300'],
+        ['메인업무 이력', mtCnt, 'text-sky-300'],
+        ['감리인 인력풀', supCnt, 'text-emerald-300'],
+        ['롤백 스냅샷', snapCount, 'text-amber-300']
+      ].map(([l, v, c]) => `<div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800"><div class="text-[10px] text-slate-400">${l}</div><div class="text-base font-bold mt-0.5 ${c}">${esc(v)}</div></div>`).join('');
+
+      if (notify) showToast('포털 사전 점검이 갱신되었습니다.');
+    }
+
+    async function checkSiblingFiles() {
+      const msg = $('file-check-msg');
+      const proto = window.location.protocol;
+      if (proto !== 'https:' && proto !== 'http:') {
+        msg.textContent = '로컬/미리보기 환경에서는 브라우저 보안상 파일 존재 자동 조회가 제한됩니다. GitHub Pages 배포 후 확인하세요.';
+        return showToast('웹 호스팅(http/https) 환경에서 자동 확인 가능합니다.');
+      }
+      msg.textContent = '하위 전용 페이지 3개 파일 배치 확인중...';
+      const checks = await Promise.all(SIBLING_FILES.map(async f => {
+        try { const res = await fetch(`./${f}`, { method: 'HEAD', cache: 'no-store' }); return { f, ok: res.ok }; }
+        catch (e) { return { f, ok: false }; }
+      }));
+      const missing = checks.filter(x => !x.ok).map(x => x.f);
+      if (!missing.length) {
+        msg.textContent = '✅ 3개 전용 페이지 파일(admin / work / view)이 동일 경로에 정상 배치되어 있습니다.';
+        msg.className = 'text-emerald-400 font-semibold';
+        showToast('하위 3개 파일 배치 확인 완료!');
+      } else {
+        msg.textContent = `⚠️ 누락 또는 접근 불가 파일: ${missing.join(', ')}`;
+        msg.className = 'text-amber-300 font-semibold';
+        showToast(`누락 파일 ${missing.length}건 감지`);
+      }
+    }
+
+    window.addEventListener('storage', e => {
+      if (e.key === LIVE_KEY || e.key === SANDBOX_KEY || e.key === SNAPSHOT_KEY) renderPortal(false);
+    });
+    window.onload = () => renderPortal(false);
+  </script>
+</body>
+</html>
